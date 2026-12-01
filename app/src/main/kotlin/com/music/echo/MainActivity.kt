@@ -2,6 +2,7 @@ package echo.music.iad1tya
 
 import echo.music.iad1tya.utils.onlinePlaylistIdFromUrl
 import echo.music.iad1tya.utils.onlinePlaylistRoute
+import echo.music.iad1tya.ui.component.frostedBar
 import echo.music.iad1tya.ui.component.PattukalStartupOverlay
 import echo.music.iad1tya.ui.component.winterTouchObserver
 import echo.music.iad1tya.ui.component.gestureMusic
@@ -432,6 +433,15 @@ class MainActivity : ComponentActivity() {
           preferences[echo.music.iad1tya.constants.PlayerBackgroundStyleKey] =
             echo.music.iad1tya.constants.PlayerBackgroundStyle.GTA_VI.name
           preferences[echo.music.iad1tya.constants.GtaDefaultMigratedKey] = true
+        }
+        if (preferences[echo.music.iad1tya.constants.LagFreeDefaultsMigratedKey] != true) {
+          // Nature theme + liquid glass player background become the defaults (runs once).
+          preferences[echo.music.iad1tya.constants.NatureThemeKey] = true
+          preferences[echo.music.iad1tya.constants.GtaThemeKey] = false
+          preferences[echo.music.iad1tya.constants.WinterEnabledKey] = false
+          preferences[echo.music.iad1tya.constants.PlayerBackgroundStyleKey] =
+            echo.music.iad1tya.constants.PlayerBackgroundStyle.LIQUID_GLASS.name
+          preferences[echo.music.iad1tya.constants.LagFreeDefaultsMigratedKey] = true
         }
       }
     }
@@ -1354,15 +1364,15 @@ class MainActivity : ComponentActivity() {
                     scrollBehavior = topAppBarScrollBehavior,
                     colors =
                       TopAppBarDefaults.topAppBarColors(
-                        containerColor = MaterialTheme.colorScheme.surface,
-                        scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainer,
+                        containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.55f),
+                        scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.72f),
                         titleContentColor = MaterialTheme.colorScheme.onSurface,
                         actionIconContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
                         navigationIconContentColor = MaterialTheme.colorScheme.onSurfaceVariant
                       ),
                     windowInsets = WindowInsets.systemBars.only(WindowInsetsSides.Top),
                     modifier =
-                      Modifier.windowInsetsPadding(
+                      Modifier.frostedBar().windowInsetsPadding(
                         if (showRail) {
                           WindowInsets(left = NavigationBarHeight)
                             .add(cutoutInsets.only(WindowInsetsSides.Start))

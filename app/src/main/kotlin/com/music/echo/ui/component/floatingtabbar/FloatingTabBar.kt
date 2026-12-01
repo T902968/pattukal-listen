@@ -71,6 +71,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.foundation.border
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
@@ -754,12 +755,36 @@ private fun SharedTransitionScope.ExpandedTabs(
         .animateContentSize()
   ) {
     if (targetWidth > 0.dp) {
+      // Moving glass bubble: stretches slightly while it travels, then settles (liquid feel).
+      val travel = kotlin.math.abs((animatedOffset - targetOffset).value)
       Box(
         Modifier.offset(x = animatedOffset)
           .width(animatedWidth)
           .height(52.dp)
+          .graphicsLayer {
+            scaleX = 1f + (travel / 500f).coerceAtMost(0.14f)
+            scaleY = 1f - (travel / 900f).coerceAtMost(0.07f)
+          }
           .clip(shapes.tabShape)
-          .background(androidx.compose.ui.graphics.Color.White.copy(alpha = 0.25f))
+          .background(
+            androidx.compose.ui.graphics.Brush.verticalGradient(
+              listOf(
+                androidx.compose.ui.graphics.Color.White.copy(alpha = 0.30f),
+                androidx.compose.ui.graphics.Color.White.copy(alpha = 0.12f),
+              )
+            )
+          )
+          .border(
+            1.dp,
+            androidx.compose.ui.graphics.Brush.linearGradient(
+              listOf(
+                androidx.compose.ui.graphics.Color.White.copy(alpha = 0.85f),
+                androidx.compose.ui.graphics.Color.White.copy(alpha = 0.05f),
+                androidx.compose.ui.graphics.Color.White.copy(alpha = 0.40f),
+              )
+            ),
+            shapes.tabShape,
+          )
       )
     }
 

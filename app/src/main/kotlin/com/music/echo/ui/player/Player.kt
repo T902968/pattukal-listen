@@ -1463,10 +1463,10 @@ fun BottomSheetPlayer(
                     colorFilter = colorFilter,
                     modifier =
                       Modifier.fillMaxSize()
-                        .blur(if (playerBackground == PlayerBackgroundStyle.LIQUID_GLASS) 18.dp else 36.dp)
                         .graphicsLayer {
                           rotationZ = anchorRotation
                         }
+                        .blur(if (playerBackground == PlayerBackgroundStyle.LIQUID_GLASS) 18.dp else 36.dp)
                   )
 
                   AsyncImage(
@@ -1482,11 +1482,11 @@ fun BottomSheetPlayer(
                     alignment = Alignment.TopStart,
                     modifier =
                       Modifier.fillMaxSize()
-                        .blur(if (playerBackground == PlayerBackgroundStyle.LIQUID_GLASS) 22.dp else 44.dp)
                         .graphicsLayer {
                           rotationZ = fastRotation
                           alpha = 0.6f
                         }
+                        .blur(if (playerBackground == PlayerBackgroundStyle.LIQUID_GLASS) 22.dp else 44.dp)
                   )
 
                   AsyncImage(
@@ -1502,11 +1502,11 @@ fun BottomSheetPlayer(
                     alignment = Alignment.BottomEnd,
                     modifier =
                       Modifier.fillMaxSize()
-                        .blur(if (playerBackground == PlayerBackgroundStyle.LIQUID_GLASS) 22.dp else 44.dp)
                         .graphicsLayer {
                           rotationZ = slowRotation
                           alpha = 0.5f
                         }
+                        .blur(if (playerBackground == PlayerBackgroundStyle.LIQUID_GLASS) 22.dp else 44.dp)
                   )
 
                   // Album-art-driven ambient reflections: neutral highlights only.

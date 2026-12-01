@@ -95,11 +95,11 @@ fun AnimatedBottomSheet(
 
   ModalBottomSheet(
     onDismissRequest = onDismissRequest,
-    modifier = modifier,
+    modifier = modifier.frostedGlass(shape, wash = 0.04f),
     sheetState = sheetState,
     sheetMaxWidth = sheetMaxWidth,
     shape = shape,
-    containerColor = containerColor,
+    containerColor = containerColor.copy(alpha = containerColor.alpha * 0.86f),
     contentColor = contentColor,
     tonalElevation = tonalElevation,
     scrimColor = scrimColor,
