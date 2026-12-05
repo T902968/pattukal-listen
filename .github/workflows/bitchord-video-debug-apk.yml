@@ -10,7 +10,7 @@ permissions:
 
 jobs:
   build-debug-apk:
-    name: Build ARM64 FOSS Optimized Debug APK
+    name: Build ARM64 FOSS Debug APK
     runs-on: ubuntu-latest
     steps:
       - name: Checkout Pattukal
@@ -46,7 +46,7 @@ jobs:
           PATTUKAL_TEST_BUILD: "1"
         run: |
           chmod +x gradlew
-          ./gradlew assembleArm64FossOptimized --console=plain 2>&1 | tee "$RUNNER_TEMP/gradle.log"
+          ./gradlew assembleArm64FossDebug --console=plain 2>&1 | tee "$RUNNER_TEMP/gradle.log"
           exit "${PIPESTATUS[0]}"
 
       - name: Upload build log on failure
