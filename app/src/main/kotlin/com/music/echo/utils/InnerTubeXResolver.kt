@@ -287,6 +287,56 @@ object InnerTubeXResolver {
     return extracted
   }
 
+  /** A silent video-only stream used alongside Pattukal's existing audio player. */
+  data class VideoStream(
+    val videoId: String,
+    val url: String,
+    val width: Int,
+    val height: Int,
+    val mimeType: String,
+    val headers: Map<String, String>,
+    val availableHeights: List<Int>,
+    val profileId: String,
+  )
+
+  /**
+   * Resolve the picture stream separately from audio. The main Pattukal player remains
+   * responsible for sound, EQ, queue handling and playback position.
+   */
+  suspend fun extractVideo(videoId: String, maxHeight: Int): VideoStream? {
+    innerTube.cookie = com.music.innertube.YouTube.cookie
+    innerTube.visitorData = com.music.innertube.YouTube.visitorData
+    innerTube.locale = YouTubeLocale(gl = "US", hl = "en")
+    val stream = extractor.extract(
+      videoId = videoId,
+      hints = ContentHints(wantVideo = true, maxVideoHeight = maxHeight)
+        .withStreamCapabilities(allowHls = false, allowSabr = false, allowBoundedRange = true),
+      excludedClients = excludedFor(videoId),
+      audioQuality = AudioQuality.LOW,
+      clientPlaybackNonce = generateClientPlaybackNonce(),
+    ) ?: return null
+    check(stream.sabrBootstrap == null) { "SABR is not supported by this playback engine" }
+    val url = stream.videoUrl?.takeUnless { it.contains("live=1") } ?: return null
+    val width = stream.videoWidth ?: 0
+    val height = stream.videoHeight ?: 0
+    return VideoStream(
+      videoId = videoId,
+      url = url,
+      width = width,
+      height = height,
+      mimeType = stream.videoMimeType.orEmpty(),
+      headers = stream.headers,
+      availableHeights = (stream.availableVideoHeights.orEmpty() + height)
+        .filter { it > 0 }.distinct().sortedDescending(),
+      profileId = stream.profileId,
+    )
+  }
+
+  /** Refresh InnerTubeX's player configuration after a video stream is rejected. */
+  fun onVideoRefused() {
+    scope.launch { runCatching { cipherService.refreshAfterStreamRejection() } }
+  }
+
   /** Headers the media fetch for [url] must carry, when InnerTubeX minted it. */
   fun headersFor(url: String): Map<String, String>? = minted[url]?.headers
 
