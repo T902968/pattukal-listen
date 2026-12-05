@@ -704,6 +704,7 @@ fun DailyDiscoverCard(
 fun HomeScreen(
     navController: NavController,
     snackbarHostState: SnackbarHostState,
+    initialChipTitle: String? = null,
     viewModel: HomeViewModel = hiltViewModel(),
 ) {
     val menuState = LocalMenuState.current
@@ -730,6 +731,14 @@ fun HomeScreen(
     val allYtItems by viewModel.allYtItems.collectAsState()
     val speedDialItems by viewModel.speedDialItems.collectAsState()
     val selectedChip by viewModel.selectedChip.collectAsState()
+
+    LaunchedEffect(initialChipTitle, homePage?.chips) {
+        val targetTitle = initialChipTitle ?: return@LaunchedEffect
+        if (selectedChip?.title.equals(targetTitle, ignoreCase = true)) return@LaunchedEffect
+        homePage?.chips
+            ?.firstOrNull { it.title.equals(targetTitle, ignoreCase = true) }
+            ?.let(viewModel::toggleChip)
+    }
 
     val isLoading: Boolean by viewModel.isLoading.collectAsState()
 
@@ -1312,13 +1321,9 @@ fun HomeScreen(
                                     ?.chips
                                     ?.filter {
                                         !it.title.equals(
-                                            "Podcasts",
+                                            "Uploaded",
                                             ignoreCase = true
-                                        ) &&
-                                            !it.title.equals(
-                                                "Uploaded",
-                                                ignoreCase = true
-                                            )
+                                        )
                                     }
                                     ?.map {
                                         it to it.title

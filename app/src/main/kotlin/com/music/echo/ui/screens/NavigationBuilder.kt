@@ -75,6 +75,14 @@ fun NavGraphBuilder.navigationBuilder(
     HomeScreen(navController = navController, snackbarHostState = snackbarHostState)
   }
 
+  composable(Screens.Podcasts.route) {
+    HomeScreen(
+      navController = navController,
+      snackbarHostState = snackbarHostState,
+      initialChipTitle = "Podcasts"
+    )
+  }
+
   composable(Screens.Search.route) {
     val pureBlackEnabled by rememberPreference(PureBlackKey, defaultValue = false)
     val darkTheme by rememberEnumPreference(DarkModeKey, defaultValue = DarkMode.ON)

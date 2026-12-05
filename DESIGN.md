@@ -91,3 +91,10 @@ Before adding a brand new UI component, always check `ui/component/` to see if a
 ## Ambient Mode Canvas
 
 Ambient Mode may layer muted Canvas video artwork inside the existing album-art square. Keep the original square size, rounded clipping, and interaction surface unchanged; Canvas is a non-interactive visual layer above the normal album art and follows playback state. The existing glow background remains separate underneath the screen.
+
+
+## Sliding Liquid-Glass Navigation
+The bottom navigation uses one shared animated selection pill that slides between tabs inside the existing liquid-glass toolbar. Horizontal swipes select the adjacent tab; the selection pill is not duplicated into separate bubbles. Keep the existing translucent toolbar surface and compact tab labels.
+
+## Video Cinema Controls
+The Watch Video dialog expands to the available full-screen window in either portrait or landscape orientation. Keep playback controls overlaid at the bottom of the video: a seek timeline, current/total time, play/pause, and ten-second backward/forward actions. These controls stay synchronized with Pattukal's existing audio player.

@@ -20,6 +20,7 @@ import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -75,6 +76,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.input.pointer.pointerInput
 import echo.music.iad1tya.R
 import echo.music.iad1tya.ui.screens.Screens
 import kotlinx.coroutines.launch
@@ -225,7 +227,30 @@ private fun ToolbarItemsContainer(
       label = "pillOffset"
     )
 
-  Box(modifier = Modifier.height(IntrinsicSize.Min)) {
+  Box(
+    modifier = Modifier.height(IntrinsicSize.Min).pointerInput(items, activeScreen) {
+      var dragDistance = 0f
+      detectHorizontalDragGestures(
+        onDragEnd = {
+          val currentIndex = items.indexOf(activeScreen)
+          val nextIndex = when {
+            dragDistance <= -56f -> currentIndex + 1
+            dragDistance >= 56f -> currentIndex - 1
+            else -> currentIndex
+          }
+          if (currentIndex >= 0 && nextIndex in items.indices && nextIndex != currentIndex) {
+            onItemClick(items[nextIndex], false)
+          }
+          dragDistance = 0f
+        },
+        onDragCancel = { dragDistance = 0f },
+        onHorizontalDrag = { change, dragAmount ->
+          dragDistance += dragAmount
+          change.consume()
+        }
+      )
+    }
+  ) {
     Box(modifier = Modifier.matchParentSize()) {
       if (targetWidth > 0.dp) {
         Box(

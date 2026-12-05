@@ -374,3 +374,9 @@ Ambient Mode keeps the existing album-art square and layers muted Canvas artwork
 - **Watch video:** `ui/player/SongVideo.kt` searches YouTube Music and validates title, artist and duration before playback. It uses a separate silent Media3 ExoPlayer for the video-only stream resolved by `utils/InnerTubeXResolver.extractVideo`; Pattukal's existing audio player remains the source of sound, EQ, play state and timeline, with periodic position synchronization. The dialog exposes 480p/720p/1080p/1440p stream caps and an expanded view. The architecture is adapted from BitChord's GPL-3.0 `MusicVideoPlayer.kt` and InnerTubeX video resolver; see README Special Thanks. Entry remains "Watch video" in `PlayerMenu`.
 - Not done: porting Auris's `PrecisionAudioSink` (replaces the DSP chain; Media3 1.7.1 lacks the `configure(AudioSinkConfig)` it overrides) and FFmpeg decoding. Both postponed.
 
+
+
+## Podcasts navigation and swipe navigation
+- **Podcasts tab:** `Screens.Podcasts` opens the existing YouTube Music Home Podcasts chip through `HomeScreen(initialChipTitle = "Podcasts")`. Keep the original HomeViewModel chip endpoint and filtering path; do not duplicate podcast browsing or playback logic.
+- **Floating navigation:** `FloatingNavigationToolbar` retains one animated sliding selection pill on the existing liquid-glass surface. Horizontal swipes move to the adjacent navigation item; do not add separate bubbles or independent per-tab indicators.
+- **Video cinema controls:** `SongVideo.kt` keeps the silent video deck synchronized with the existing music player. The on-screen timeline, pause/play, and ±10-second controls operate on the shared playback position. Fullscreen uses the available portrait or landscape window dimensions without forcing an orientation.

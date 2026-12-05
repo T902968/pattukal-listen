@@ -15,6 +15,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -22,11 +23,13 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextAlign
@@ -54,6 +57,11 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.withContext
+
+private fun formatVideoTime(milliseconds: Long): String {
+  val seconds = (milliseconds / 1000L).coerceAtLeast(0L)
+  return "${seconds / 60}:${(seconds % 60).toString().padStart(2, '0')}"
+}
 
 private sealed interface VideoState {
   data object Loading : VideoState
@@ -215,6 +223,10 @@ private fun NativeVideo(
   }
   var loading by remember(videoId, maxHeight) { mutableStateOf(true) }
   var errorMessage by remember(videoId, maxHeight) { mutableStateOf<String?>(null) }
+  var currentPosition by remember(videoId) { mutableLongStateOf(0L) }
+  var duration by remember(videoId) { mutableLongStateOf(0L) }
+  var isVideoPlaying by remember(videoId) { mutableStateOf(false) }
+  var userPaused by remember(videoId) { mutableStateOf(false) }
 
   DisposableEffect(videoPlayer) {
     val listener = object : Player.Listener {
@@ -261,10 +273,10 @@ private fun NativeVideo(
     while (isActive) {
       val audio = audioPlayer
       if (audio == null) {
-        if (videoPlayer.playbackState != Player.STATE_IDLE) videoPlayer.play()
-      } else if (!audio.isPlaying) {
+        if (!userPaused && videoPlayer.playbackState != Player.STATE_IDLE) videoPlayer.play()
+      } else if (!audio.isPlaying || userPaused) {
         videoPlayer.pause()
-        if (videoPlayer.playbackState != Player.STATE_IDLE &&
+        if (!userPaused && videoPlayer.playbackState != Player.STATE_IDLE &&
           abs(videoPlayer.currentPosition - audio.currentPosition) > 80L
         ) videoPlayer.seekTo(audio.currentPosition.coerceAtLeast(0L))
       } else if (videoPlayer.playbackState != Player.STATE_IDLE) {
@@ -278,6 +290,9 @@ private fun NativeVideo(
         }
         videoPlayer.playWhenReady = true
       }
+      currentPosition = videoPlayer.currentPosition.coerceAtLeast(0L)
+      duration = videoPlayer.duration.takeIf { it > 0L } ?: 0L
+      isVideoPlaying = videoPlayer.isPlaying
       delay(250L)
     }
   }
@@ -298,6 +313,55 @@ private fun NativeVideo(
     if (loading) CircularProgressIndicator()
     errorMessage?.let {
       Text(it, color = Color.White, textAlign = TextAlign.Center, modifier = Modifier.padding(24.dp))
+    }
+
+    Column(
+      modifier = Modifier
+        .align(Alignment.BottomCenter)
+        .fillMaxWidth()
+        .background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.88f))))
+        .padding(horizontal = 12.dp, vertical = 8.dp)
+    ) {
+      Slider(
+        value = currentPosition.toFloat().coerceIn(0f, duration.coerceAtLeast(1L).toFloat()),
+        onValueChange = { requested ->
+          val target = requested.toLong().coerceAtLeast(0L)
+          videoPlayer.seekTo(target)
+          audioPlayer?.seekTo(target)
+          currentPosition = target
+        },
+        valueRange = 0f..duration.coerceAtLeast(1L).toFloat(),
+        enabled = duration > 0L,
+      )
+      Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween,
+      ) {
+        Text(formatVideoTime(currentPosition), color = Color.White)
+        TextButton(onClick = {
+          val target = (videoPlayer.currentPosition - 10_000L).coerceAtLeast(0L)
+          videoPlayer.seekTo(target)
+          audioPlayer?.seekTo(target)
+        }) { Text("−10s", color = Color.White) }
+        TextButton(onClick = {
+          if (videoPlayer.isPlaying) {
+            userPaused = true
+            audioPlayer?.pause()
+            videoPlayer.pause()
+          } else {
+            userPaused = false
+            if (audioPlayer != null) audioPlayer.play() else videoPlayer.play()
+          }
+        }) { Text(if (isVideoPlaying) "Pause" else "Play", color = Color.White) }
+        TextButton(onClick = {
+          val end = duration.takeIf { it > 0L } ?: Long.MAX_VALUE
+          val target = (videoPlayer.currentPosition + 10_000L).coerceAtMost(end)
+          videoPlayer.seekTo(target)
+          audioPlayer?.seekTo(target)
+        }) { Text("+10s", color = Color.White) }
+        Text(formatVideoTime(duration), color = Color.White)
+      }
     }
   }
 }
