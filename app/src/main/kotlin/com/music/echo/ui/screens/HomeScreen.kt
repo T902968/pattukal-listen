@@ -869,7 +869,11 @@ fun HomeScreen(
 
     if (selectedChip != null) {
         BackHandler {
-            viewModel.toggleChip(selectedChip)
+            if (initialChipTitle != null) {
+                navController.popBackStack()
+            } else {
+                viewModel.toggleChip(selectedChip)
+            }
         }
     }
 
