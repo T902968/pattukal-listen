@@ -122,6 +122,7 @@ fun CinemaSongVideo(mediaMetadata: MediaMetadata?, modifier: Modifier = Modifier
   val context = LocalContext.current
   val audioPlayer = LocalPlayerConnection.current?.player
   var state by remember(mediaMetadata?.id) { mutableStateOf<VideoState>(VideoState.Loading) }
+  var fullscreen by remember(mediaMetadata?.id) { mutableStateOf(false) }
 
   LaunchedEffect(mediaMetadata?.id) {
     val metadata = mediaMetadata
@@ -146,13 +147,22 @@ fun CinemaSongVideo(mediaMetadata: MediaMetadata?, modifier: Modifier = Modifier
 
   Box(modifier.background(Color.Black), contentAlignment = Alignment.Center) {
     when (val current = state) {
-      is VideoState.Found ->
-        NativeVideo(
-          videoId = current.videoId,
-          maxHeight = 1080,
-          audioPlayer = audioPlayer,
-          modifier = Modifier.fillMaxSize(),
-        )
+      is VideoState.Found -> {
+        if (!fullscreen) {
+          NativeVideo(
+            videoId = current.videoId,
+            maxHeight = 1080,
+            audioPlayer = audioPlayer,
+            modifier = Modifier.fillMaxSize(),
+          )
+          TextButton(
+            onClick = { fullscreen = true },
+            modifier = Modifier.align(Alignment.TopEnd).padding(8.dp),
+          ) {
+            Text("Fullscreen", color = Color.White)
+          }
+        }
+      }
       is VideoState.Loading -> CircularProgressIndicator(color = Color.White)
       else -> {
         val message = when (current) {
@@ -164,6 +174,9 @@ fun CinemaSongVideo(mediaMetadata: MediaMetadata?, modifier: Modifier = Modifier
         Text(message, color = Color.White, textAlign = TextAlign.Center, modifier = Modifier.padding(24.dp))
       }
     }
+  }
+  if (fullscreen && mediaMetadata != null) {
+    SongVideoDialog(mediaMetadata = mediaMetadata, onDismiss = { fullscreen = false })
   }
 }
 
