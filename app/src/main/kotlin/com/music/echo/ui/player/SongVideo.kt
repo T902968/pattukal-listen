@@ -39,7 +39,6 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
-import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.Player
 import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.exoplayer.ExoPlayer
@@ -93,21 +92,19 @@ internal fun pickMatchingVideo(
   val wantedArtists = artists.map { norm(it) }.filter { it.isNotBlank() && it != "unknown artist" }
   return items
     .filterIsInstance<SongItem>()
-    // Only accept YouTube Music's official music-video catalog entries. Generic search
-    // uploads do not carry enough ownership metadata to safely distinguish fan uploads.
-    .filter { it.isVideoSong }
     .mapNotNull { v ->
       val vt = norm(v.title)
-      if (vt.isBlank() || vt != t) return@mapNotNull null
+      if (vt.isBlank() || !(vt.contains(t) || t.contains(vt))) return@mapNotNull null
       val lowerSong = title.lowercase()
       val lowerVideo = v.title.lowercase()
       if (REJECT_WORDS.any { lowerVideo.contains(it) && !lowerSong.contains(it) }) return@mapNotNull null
-      if (wantedArtists.isEmpty()) return@mapNotNull null
-      val officialArtistMatch = v.artists.any { artist -> norm(artist.name) in wantedArtists }
-      if (!officialArtistMatch) return@mapNotNull null
-      val videoDuration = v.duration ?: return@mapNotNull null
-      if (durationSec <= 0 || abs(videoDuration - durationSec) > 15) return@mapNotNull null
-      v to abs(videoDuration - durationSec)
+      if (wantedArtists.isNotEmpty()) {
+        val haystack = vt + " " + v.artists.joinToString(" ") { norm(it.name) }
+        if (wantedArtists.none { haystack.contains(it) }) return@mapNotNull null
+      }
+      val diff = if (durationSec > 0 && v.duration != null) abs(v.duration - durationSec) else 0
+      if (diff > 30) return@mapNotNull null
+      v to (diff + if (v.isVideoSong) 0 else 15)
     }
     .minByOrNull { it.second }
     ?.first
@@ -152,7 +149,7 @@ fun CinemaSongVideo(mediaMetadata: MediaMetadata?, modifier: Modifier = Modifier
           NativeVideo(
             videoId = current.videoId,
             maxHeight = 1080,
-            audioPlayer = audioPlayer,
+            audioPlayer = null,
             modifier = Modifier.fillMaxSize(),
           )
           TextButton(
@@ -167,8 +164,8 @@ fun CinemaSongVideo(mediaMetadata: MediaMetadata?, modifier: Modifier = Modifier
       else -> {
         val message = when (current) {
           is VideoState.Offline -> "Video needs an internet connection."
-          is VideoState.NotFound -> "No official matching music video found."
-          is VideoState.Failed -> "Couldn't check for an official video."
+          is VideoState.NotFound -> "No matching video found."
+          is VideoState.Failed -> "Couldn't check for a video."
           else -> "Video unavailable."
         }
         Text(message, color = Color.White, textAlign = TextAlign.Center, modifier = Modifier.padding(24.dp))
@@ -212,15 +209,15 @@ fun SongVideoDialog(mediaMetadata: MediaMetadata, onDismiss: () -> Unit) {
 
   Dialog(
     onDismissRequest = onDismiss,
-    properties = DialogProperties(usePlatformDefaultWidth = false),
+    properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
   ) {
-    Column(
-      Modifier
-        .then(if (fullscreen) Modifier.fillMaxSize() else Modifier.fillMaxWidth())
-        .background(Color.Black)
-        .padding(bottom = 8.dp),
-    ) {
-      Row(
+    Box(Modifier.fillMaxSize().background(Color.Black), contentAlignment = Alignment.Center) {
+      Column(
+        Modifier
+          .fillMaxSize()
+          .background(Color.Black),
+      ) {
+      if (!fullscreen) Row(
         Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween,
@@ -254,10 +251,10 @@ fun SongVideoDialog(mediaMetadata: MediaMetadata, onDismiss: () -> Unit) {
           NativeVideo(
             videoId = current.videoId,
             maxHeight = quality,
-            audioPlayer = playerConnection?.player,
+            audioPlayer = null,
             modifier = Modifier
               .fillMaxWidth()
-              .then(if (fullscreen) Modifier.weight(1f) else Modifier.aspectRatio(16f / 9f)),
+              .weight(1f),
           )
         is VideoState.Loading ->
           Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f), contentAlignment = Alignment.Center) {
@@ -274,6 +271,7 @@ fun SongVideoDialog(mediaMetadata: MediaMetadata, onDismiss: () -> Unit) {
             Text(message, color = Color.White, textAlign = TextAlign.Center)
           }
         }
+      }
       }
     }
   }
@@ -296,6 +294,8 @@ private fun NativeVideo(
   var duration by remember(videoId) { mutableLongStateOf(0L) }
   var isVideoPlaying by remember(videoId) { mutableStateOf(false) }
   var userPaused by remember(videoId) { mutableStateOf(false) }
+  var controlsVisible by remember(videoId) { mutableStateOf(true) }
+  var lastTapAt by remember(videoId) { mutableLongStateOf(0L) }
 
   DisposableEffect(videoPlayer) {
     val listener = object : Player.Listener {
@@ -338,37 +338,46 @@ private fun NativeVideo(
     }
   }
 
-  LaunchedEffect(videoPlayer, audioPlayer) {
+  LaunchedEffect(videoPlayer) {
+    videoPlayer.playWhenReady = true
     while (isActive) {
-      val audio = audioPlayer
-      if (audio == null) {
-        if (!userPaused && videoPlayer.playbackState != Player.STATE_IDLE) videoPlayer.play()
-      } else if (!audio.isPlaying || userPaused) {
-        videoPlayer.pause()
-        if (!userPaused && videoPlayer.playbackState != Player.STATE_IDLE &&
-          abs(videoPlayer.currentPosition - audio.currentPosition) > 80L
-        ) videoPlayer.seekTo(audio.currentPosition.coerceAtLeast(0L))
-      } else if (videoPlayer.playbackState != Player.STATE_IDLE) {
-        if (videoPlayer.playbackState != Player.STATE_BUFFERING) {
-          val drift = videoPlayer.currentPosition - audio.currentPosition
-          if (abs(drift) > 450L) videoPlayer.seekTo(audio.currentPosition.coerceAtLeast(0L))
-          val speed = audio.playbackParameters.speed
-          if (abs(videoPlayer.playbackParameters.speed - speed) > 0.02f) {
-            videoPlayer.playbackParameters = PlaybackParameters(speed)
-          }
-        }
-        videoPlayer.playWhenReady = true
-      }
+      if (!userPaused && videoPlayer.playbackState != Player.STATE_IDLE) videoPlayer.play()
       currentPosition = videoPlayer.currentPosition.coerceAtLeast(0L)
       duration = videoPlayer.duration.takeIf { it > 0L } ?: 0L
       isVideoPlaying = videoPlayer.isPlaying
       delay(250L)
     }
   }
+  LaunchedEffect(controlsVisible, isVideoPlaying) {
+    if (controlsVisible && isVideoPlaying) {
+      delay(2800L)
+      controlsVisible = false
+    }
+  }
 
   Box(modifier.background(Color.Black), contentAlignment = Alignment.Center) {
     AndroidView(
-      modifier = Modifier.fillMaxSize(),
+      modifier = Modifier.fillMaxSize().pointerInput(videoId) {
+        awaitEachGesture {
+          val down = awaitFirstDown(requireUnconsumed = false)
+          val up = waitForUpOrCancellation()
+          if (up != null) {
+            val now = System.currentTimeMillis()
+            val delta = now - lastTapAt
+            if (delta < 280L) {
+              val forward = up.position.x > size.width / 2f
+              val target = (videoPlayer.currentPosition + if (forward) 10_000L else -10_000L)
+                .coerceAtLeast(0L)
+              videoPlayer.seekTo(if (duration > 0L) target.coerceAtMost(duration) else target)
+              controlsVisible = true
+              lastTapAt = 0L
+            } else {
+              lastTapAt = now
+              controlsVisible = !controlsVisible
+            }
+          }
+        }
+      },
       factory = { viewContext ->
         PlayerView(viewContext).apply {
           player = videoPlayer
@@ -384,7 +393,7 @@ private fun NativeVideo(
       Text(it, color = Color.White, textAlign = TextAlign.Center, modifier = Modifier.padding(24.dp))
     }
 
-    Column(
+    if (controlsVisible) Column(
       modifier = Modifier
         .align(Alignment.BottomCenter)
         .fillMaxWidth()
@@ -396,7 +405,6 @@ private fun NativeVideo(
         onValueChange = { requested ->
           val target = requested.toLong().coerceAtLeast(0L)
           videoPlayer.seekTo(target)
-          audioPlayer?.seekTo(target)
           currentPosition = target
         },
         valueRange = 0f..duration.coerceAtLeast(1L).toFloat(),
@@ -411,23 +419,20 @@ private fun NativeVideo(
         TextButton(onClick = {
           val target = (videoPlayer.currentPosition - 10_000L).coerceAtLeast(0L)
           videoPlayer.seekTo(target)
-          audioPlayer?.seekTo(target)
         }) { Text("−10s", color = Color.White) }
         TextButton(onClick = {
           if (videoPlayer.isPlaying) {
             userPaused = true
-            audioPlayer?.pause()
             videoPlayer.pause()
           } else {
             userPaused = false
-            if (audioPlayer != null) audioPlayer.play() else videoPlayer.play()
+            videoPlayer.play()
           }
         }) { Text(if (isVideoPlaying) "Pause" else "Play", color = Color.White) }
         TextButton(onClick = {
           val end = duration.takeIf { it > 0L } ?: Long.MAX_VALUE
           val target = (videoPlayer.currentPosition + 10_000L).coerceAtMost(end)
           videoPlayer.seekTo(target)
-          audioPlayer?.seekTo(target)
         }) { Text("+10s", color = Color.White) }
         Text(formatVideoTime(duration), color = Color.White)
       }
