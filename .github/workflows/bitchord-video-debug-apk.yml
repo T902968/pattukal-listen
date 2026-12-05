@@ -5,6 +5,10 @@ on:
     branches: ["feature/pattukal-bitchord-video-port-dec-2026"]
   workflow_dispatch:
 
+concurrency:
+  group: pattukal-video-debug-${{ github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
 
