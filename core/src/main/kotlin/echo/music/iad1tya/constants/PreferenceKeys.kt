@@ -127,10 +127,16 @@ val IpVersionKey = stringPreferencesKey("ipVersion")
 /** OPUS is the stored name of the Medium tier (kept so existing settings stay valid). */
 enum class AudioQuality(val label: String, val detail: String, val mbPerHour: String) {
   LOW("Low", "~64 kbps · smallest data use", "~29 MB/hr"),
-  OPUS("Medium", "Best YouTube stream · ~130-160 kbps", "~58-77 MB/hr"),
-  HIGH("High", "Needs an addon server for up to 320 kbps. With none, plays as Medium", "if served: ~144 MB/hr"),
-  LOSSLESS("Lossless", "Needs an addon server for lossless. With none, plays as Medium", "if served: 300+ MB/hr"),
-  ATMOS("Dolby Atmos", "Needs an addon that serves Atmos. With none, plays as Medium", "if served: ~350 MB/hr"),
+  // Keep OPUS as the stored enum name so existing installations retain their saved preference.
+  OPUS("Auto", "Best available standard YouTube Music stream", "~58-77 MB/hr"),
+  HIGH("High", "Up to 320 kbps via an enabled audio add-on; otherwise falls back to Auto", "up to ~144 MB/hr"),
+  LOSSLESS("Lossless", "Lossless via an enabled audio add-on; otherwise falls back to Auto", "300+ MB/hr"),
+  // Retained only to read old preferences; new users choose the four supported tiers above.
+  ATMOS("Lossless", "Legacy Atmos preference; uses the Lossless add-on tier", "300+ MB/hr");
+
+  companion object {
+    val selectableValues = listOf(LOW, OPUS, HIGH, LOSSLESS)
+  }
 }
 
 val DownloadQualityKey = stringPreferencesKey("downloadQuality")

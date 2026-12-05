@@ -214,7 +214,7 @@ fun PlayerSettings(
       onSelect = { onAudioQualityChange(it); showAudioQualityDialog = false },
       title = "Audio quality · On Wi-Fi",
       current = audioQuality,
-      values = AudioQuality.entries.toList(),
+      values = AudioQuality.selectableValues,
       valueText = { it.label },
       valueDescription = { "${it.detail} · ${it.mbPerHour}" }
     )
@@ -225,7 +225,7 @@ fun PlayerSettings(
       onSelect = { onMobileQualityChange(it); showMobileQualityDialog = false },
       title = "Audio quality · On mobile data",
       current = mobileQuality,
-      values = AudioQuality.entries.toList(),
+      values = AudioQuality.selectableValues,
       valueText = { it.label },
       valueDescription = { "${it.detail} · ${it.mbPerHour}" }
     )
