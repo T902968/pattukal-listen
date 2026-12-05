@@ -204,33 +204,17 @@ fun PlayerSettings(
       defaultValue = echo.music.iad1tya.constants.DownloadQuality.YOUTUBE
     )
 
-  var showMobileQualityDialog by remember { mutableStateOf(false) }
-  val (mobileQuality, onMobileQualityChange) =
-    rememberEnumPreference(echo.music.iad1tya.constants.AudioQualityMobileKey, defaultValue = audioQuality)
-
   if (showAudioQualityDialog) {
     EnumDialog(
       onDismiss = { showAudioQualityDialog = false },
       onSelect = { onAudioQualityChange(it); showAudioQualityDialog = false },
-      title = "Audio quality · On Wi-Fi",
+      title = "Audio quality",
       current = audioQuality,
       values = AudioQuality.selectableValues,
       valueText = { it.label },
       valueDescription = { "${it.detail} · ${it.mbPerHour}" }
     )
   }
-  if (showMobileQualityDialog) {
-    EnumDialog(
-      onDismiss = { showMobileQualityDialog = false },
-      onSelect = { onMobileQualityChange(it); showMobileQualityDialog = false },
-      title = "Audio quality · On mobile data",
-      current = mobileQuality,
-      values = AudioQuality.selectableValues,
-      valueText = { it.label },
-      valueDescription = { "${it.detail} · ${it.mbPerHour}" }
-    )
-  }
-
   if (showDownloadQualityDialog) {
     EnumDialog(
       onDismiss = { showDownloadQualityDialog = false },
@@ -402,20 +386,11 @@ fun PlayerSettings(
             Material3SettingsItem(
               isHighlighted = (highlightKey == stringResource(R.string.audio_quality)),
               icon = painterResource(R.drawable.graphic_eq),
-              title = { Text("Audio quality · On Wi-Fi") },
+              title = { Text("Audio quality") },
               description = { Text("${audioQuality.label} · ${audioQuality.mbPerHour}") },
               onClick = { showAudioQualityDialog = true }
             )
           )
-          add(
-            Material3SettingsItem(
-              icon = painterResource(R.drawable.graphic_eq),
-              title = { Text("Audio quality · On mobile data") },
-              description = { Text("${mobileQuality.label} · ${mobileQuality.mbPerHour}") },
-              onClick = { showMobileQualityDialog = true }
-            )
-          )
-
           add(
             Material3SettingsItem(
               isHighlighted = (highlightKey == stringResource(R.string.download_quality_title)),

@@ -86,6 +86,7 @@ import echo.music.iad1tya.R
 import echo.music.iad1tya.constants.CinemaDefaultModeKey
 import echo.music.iad1tya.constants.CinemaParallaxKey
 import echo.music.iad1tya.ui.player.InlineLyricsView
+import echo.music.iad1tya.ui.player.CinemaSongVideo
 import echo.music.iad1tya.utils.rememberPreference
 import androidx.datastore.preferences.core.edit
 import echo.music.iad1tya.utils.dataStore
@@ -119,7 +120,7 @@ fun CinemaEntryPill(modifier: Modifier = Modifier, color: Color) {
   }
 }
 
-private val modeNames = listOf("Artwork", "Lyrics", "Visualizer", "Minimal")
+private val modeNames = listOf("Video", "Lyrics", "Visualizer", "Minimal", "Artwork")
 
 private fun fmt(ms: Long): String {
   val s = (ms / 1000).coerceAtLeast(0)
@@ -154,7 +155,7 @@ private fun CinemaContent(navController: NavController) {
 
   val (defaultMode, _) = rememberPreference(CinemaDefaultModeKey, 0)
   val (parallaxOn, _) = rememberPreference(CinemaParallaxKey, true)
-  var mode by remember { mutableIntStateOf((CinemaState.pendingMode ?: defaultMode).coerceIn(0, 3)) }
+  var mode by remember { mutableIntStateOf((CinemaState.pendingMode ?: defaultMode).coerceIn(0, 4)) }
   LaunchedEffect(Unit) { CinemaState.pendingMode = null }
   var cityVisual by remember { mutableStateOf(false) }
 
@@ -295,6 +296,14 @@ private fun CinemaContent(navController: NavController) {
           label = "cinemaMode",
         ) { m ->
           when (m) {
+            0 -> {
+              Box(Modifier.fillMaxSize().clip(RoundedCornerShape(26.dp))) {
+                CinemaSongVideo(
+                  mediaMetadata = mediaMetadata,
+                  modifier = Modifier.fillMaxSize(),
+                )
+              }
+            }
             1 -> {
               Box(Modifier.fillMaxSize()) {
                 InlineLyricsView(
@@ -374,7 +383,7 @@ private fun CinemaContent(navController: NavController) {
               }
             }
             else -> {
-              // artwork centrepiece; changes animate with scale + fade, and breathe with the music
+              // Artwork remains available as the final display mode; Video is the default stage.
               AnimatedContent(
                 targetState = mediaMetadata?.id,
                 transitionSpec = {

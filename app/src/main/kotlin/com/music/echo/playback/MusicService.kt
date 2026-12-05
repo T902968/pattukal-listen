@@ -797,17 +797,12 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
     scope.launch {
       dataStore.data
         .map {
-          val qualityStr =
-            (try {
-              it[AudioQualityKey]
-            } catch (e: Exception) {
-              null
-            })
-          val wifiQ = qualityStr?.let { v -> echo.music.iad1tya.constants.AudioQuality.entries.find { e -> e.name == v } }
-            ?: echo.music.iad1tya.constants.AudioQuality.OPUS
-          val mobileQ = it[echo.music.iad1tya.constants.AudioQualityMobileKey]
-            ?.let { v -> echo.music.iad1tya.constants.AudioQuality.entries.find { e -> e.name == v } } ?: wifiQ
-          val quality = if (isMeteredNow()) mobileQ else wifiQ
+          val quality =
+            it[AudioQualityKey]
+              ?.let { value ->
+                echo.music.iad1tya.constants.AudioQuality.entries.find { quality -> quality.name == value }
+              }
+              ?: echo.music.iad1tya.constants.AudioQuality.OPUS
           val dataSaver = it[echo.music.iad1tya.constants.DataSaverEnabledKey] ?: false
           if (dataSaver) echo.music.iad1tya.constants.AudioQuality.OPUS else quality
         }

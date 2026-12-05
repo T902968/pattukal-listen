@@ -93,22 +93,78 @@ internal fun pickMatchingVideo(
   val wantedArtists = artists.map { norm(it) }.filter { it.isNotBlank() && it != "unknown artist" }
   return items
     .filterIsInstance<SongItem>()
+    // Only accept YouTube Music's official music-video catalog entries. Generic search
+    // uploads do not carry enough ownership metadata to safely distinguish fan uploads.
+    .filter { it.isVideoSong }
     .mapNotNull { v ->
       val vt = norm(v.title)
-      if (!(vt.contains(t) || t.contains(vt)) || vt.isBlank()) return@mapNotNull null
+      if (vt.isBlank() || vt != t) return@mapNotNull null
       val lowerSong = title.lowercase()
       val lowerVideo = v.title.lowercase()
       if (REJECT_WORDS.any { lowerVideo.contains(it) && !lowerSong.contains(it) }) return@mapNotNull null
-      if (wantedArtists.isNotEmpty()) {
-        val haystack = vt + " " + v.artists.joinToString(" ") { norm(it.name) }
-        if (wantedArtists.none { haystack.contains(it) }) return@mapNotNull null
-      }
-      val diff = if (durationSec > 0 && v.duration != null) abs(v.duration!! - durationSec) else 0
-      if (diff > 30) return@mapNotNull null
-      v to (diff + if (v.isVideoSong) 0 else 15)
+      if (wantedArtists.isEmpty()) return@mapNotNull null
+      val officialArtistMatch = v.artists.any { artist -> norm(artist.name) in wantedArtists }
+      if (!officialArtistMatch) return@mapNotNull null
+      val videoDuration = v.duration ?: return@mapNotNull null
+      if (durationSec <= 0 || abs(videoDuration - durationSec) > 15) return@mapNotNull null
+      v to abs(videoDuration - durationSec)
     }
     .minByOrNull { it.second }
     ?.first
+}
+
+/**
+ * Cinema Mode's inline video stage. It occupies the existing artwork area instead of opening
+ * a separate dialog. Pattukal's existing audio player remains the playback authority.
+ */
+@Composable
+fun CinemaSongVideo(mediaMetadata: MediaMetadata?, modifier: Modifier = Modifier) {
+  val context = LocalContext.current
+  val audioPlayer = LocalPlayerConnection.current?.player
+  var state by remember(mediaMetadata?.id) { mutableStateOf<VideoState>(VideoState.Loading) }
+
+  LaunchedEffect(mediaMetadata?.id) {
+    val metadata = mediaMetadata
+    if (metadata == null) {
+      state = VideoState.NotFound
+      return@LaunchedEffect
+    }
+    state = VideoState.Loading
+    if (!isInternetAvailable(context)) {
+      state = VideoState.Offline
+      return@LaunchedEffect
+    }
+    val artists = metadata.artists.map { it.name }
+    val query = (metadata.title + " " + artists.firstOrNull().orEmpty()).trim()
+    YouTube.search(query, YouTube.SearchFilter.FILTER_VIDEO)
+      .onSuccess { result ->
+        val match = pickMatchingVideo(result.items, metadata.title, artists, metadata.duration)
+        state = if (match != null) VideoState.Found(match.id) else VideoState.NotFound
+      }
+      .onFailure { state = VideoState.Failed }
+  }
+
+  Box(modifier.background(Color.Black), contentAlignment = Alignment.Center) {
+    when (val current = state) {
+      is VideoState.Found ->
+        NativeVideo(
+          videoId = current.videoId,
+          maxHeight = 1080,
+          audioPlayer = audioPlayer,
+          modifier = Modifier.fillMaxSize(),
+        )
+      is VideoState.Loading -> CircularProgressIndicator(color = Color.White)
+      else -> {
+        val message = when (current) {
+          is VideoState.Offline -> "Video needs an internet connection."
+          is VideoState.NotFound -> "No official matching music video found."
+          is VideoState.Failed -> "Couldn't check for an official video."
+          else -> "Video unavailable."
+        }
+        Text(message, color = Color.White, textAlign = TextAlign.Center, modifier = Modifier.padding(24.dp))
+      }
+    }
+  }
 }
 
 // Adapted video-player architecture from BitChord (GPL-3.0): https://github.com/kushagrasinghx/BitChord

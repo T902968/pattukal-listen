@@ -380,3 +380,10 @@ Ambient Mode keeps the existing album-art square and layers muted Canvas artwork
 - **Podcasts tab:** `Screens.Podcasts` opens the existing YouTube Music Home Podcasts chip through `HomeScreen(initialChipTitle = "Podcasts")`. Keep the original HomeViewModel chip endpoint and filtering path; do not duplicate podcast browsing or playback logic.
 - **Floating navigation:** `FloatingNavigationToolbar` retains one animated sliding selection pill on the existing liquid-glass surface. Horizontal swipes move to the adjacent navigation item; do not add separate bubbles or independent per-tab indicators.
 - **Video cinema controls:** `SongVideo.kt` keeps the silent video deck synchronized with the existing music player. The on-screen timeline, pause/play, and ±10-second controls operate on the shared playback position. Fullscreen uses the available portrait or landscape window dimensions without forcing an orientation.
+
+
+## Pattukal video and audio quality integration
+
+- Cinema Mode's first stage is the inline video stage; it reuses the central artwork stage and must not open as a floating bubble or dialog. The original artwork view remains available as the final display mode.
+- Video matching fails closed: accept only YouTube Music catalog entries marked as music videos, with normalized exact title, exact artist metadata, and duration within 15 seconds. Never fall back to generic uploads when official metadata does not match.
+- Audio quality is one global preference applied on Wi-Fi and mobile data. The existing addon-first resolver handles High/Lossless when an installed addon provides them; Data Saver continues to force Auto/OPUS. Do not promise a codec/bitrate unless the resolved stream reports it.

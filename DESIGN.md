@@ -98,3 +98,8 @@ The bottom navigation uses one shared animated selection pill that slides betwee
 
 ## Video Cinema Controls
 The Watch Video dialog expands to the available full-screen window in either portrait or landscape orientation. Keep playback controls overlaid at the bottom of the video: a seek timeline, current/total time, play/pause, and ten-second backward/forward actions. These controls stay synchronized with Pattukal's existing audio player.
+
+
+## Cinema Mode inline video stage
+
+The first Cinema Mode stage is Video and fills the existing central artwork stage; it must not open as a floating bubble or dialog. The original artwork presentation remains available as the final stage. Video playback remains muted and synchronized to Pattukal's existing audio player, with seek and transport controls synchronized to that player. The stage adapts to portrait or landscape available space and uses a fit resize mode.
