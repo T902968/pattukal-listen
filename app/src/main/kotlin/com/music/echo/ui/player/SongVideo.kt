@@ -1,23 +1,19 @@
 package echo.music.iad1tya.ui.player
 
-import android.annotation.SuppressLint
 import android.content.Intent
 import android.net.Uri
-import android.webkit.JavascriptInterface
-import android.webkit.WebResourceRequest
-import android.webkit.WebView
-import android.webkit.WebViewClient
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -25,6 +21,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -37,23 +34,27 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import androidx.media3.common.MediaItem
+import androidx.media3.common.PlaybackException
+import androidx.media3.common.PlaybackParameters
+import androidx.media3.common.Player
+import androidx.media3.datasource.DefaultHttpDataSource
+import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.source.ProgressiveMediaSource
+import androidx.media3.ui.AspectRatioFrameLayout
+import androidx.media3.ui.PlayerView
 import com.music.innertube.YouTube
 import com.music.innertube.models.SongItem
 import echo.music.iad1tya.LocalPlayerConnection
 import echo.music.iad1tya.models.MediaMetadata
+import echo.music.iad1tya.utils.InnerTubeXResolver
 import echo.music.iad1tya.utils.isInternetAvailable
 import kotlin.math.abs
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.withContext
 
-/**
- * "Watch video" for the current song.
- *
- * The matching music video is found with a normal YouTube Music video search, then played with
- * YouTube's official embedded player (the IFrame API inside a WebView). No stream URLs are
- * extracted, so YouTube's own playback rules apply: if a video's owner disallows embedding, the
- * embed reports an error and we offer "Open in YouTube" instead of working around it.
- *
- * Pattukal's audio is paused while the video plays and resumed on close if it was playing.
- */
 private sealed interface VideoState {
   data object Loading : VideoState
   data class Found(val videoId: String) : VideoState
@@ -73,12 +74,6 @@ private fun norm(s: String): String =
 
 private val REJECT_WORDS = listOf("cover", "karaoke", "reaction", "remix", "slowed", "reverb", "live", "instrumental")
 
-/**
- * Picks the search result that is really this song's video, or null. A candidate must contain the
- * song title, mention one of the song's artists, and (when both lengths are known) be within 30 s of
- * the song's length. Covers, karaoke, remixes and live versions are rejected unless the song itself
- * is one. Returning null is deliberate: no video is better than the wrong video.
- */
 internal fun pickMatchingVideo(
   items: List<com.music.innertube.models.YTItem>,
   title: String,
@@ -102,26 +97,24 @@ internal fun pickMatchingVideo(
       }
       val diff = if (durationSec > 0 && v.duration != null) abs(v.duration!! - durationSec) else 0
       if (diff > 30) return@mapNotNull null
-      // Prefer real video entries, then the closest length.
       v to (diff + if (v.isVideoSong) 0 else 15)
     }
     .minByOrNull { it.second }
     ?.first
 }
 
+/**
+ * Native video-only playback. Pattukal's existing player continues to provide audio;
+ * this ExoPlayer follows its position and play state without replacing the music engine.
+ */
 @Composable
 fun SongVideoDialog(mediaMetadata: MediaMetadata, onDismiss: () -> Unit) {
   val context = LocalContext.current
   val playerConnection = LocalPlayerConnection.current
   var state by remember { mutableStateOf<VideoState>(VideoState.Loading) }
-  var embedError by remember { mutableStateOf(false) }
-
-  // Pause Pattukal while the video plays; resume afterwards only if it was playing.
-  val wasPlaying = remember { playerConnection?.player?.isPlaying == true }
-  LaunchedEffect(Unit) { if (wasPlaying) playerConnection?.player?.pause() }
-  DisposableEffect(Unit) {
-    onDispose { if (wasPlaying) playerConnection?.player?.play() }
-  }
+  var quality by remember { mutableIntStateOf(1080) }
+  var qualityMenu by remember { mutableStateOf(false) }
+  var fullscreen by remember { mutableStateOf(false) }
 
   LaunchedEffect(mediaMetadata.id) {
     state = VideoState.Loading
@@ -144,10 +137,13 @@ fun SongVideoDialog(mediaMetadata: MediaMetadata, onDismiss: () -> Unit) {
     properties = DialogProperties(usePlatformDefaultWidth = false),
   ) {
     Column(
-      Modifier.fillMaxWidth().background(Color.Black).padding(bottom = 12.dp),
+      Modifier
+        .then(if (fullscreen) Modifier.fillMaxSize() else Modifier.fillMaxWidth())
+        .background(Color.Black)
+        .padding(bottom = 8.dp),
     ) {
       Row(
-        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+        Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween,
       ) {
@@ -158,47 +154,46 @@ fun SongVideoDialog(mediaMetadata: MediaMetadata, onDismiss: () -> Unit) {
           maxLines = 1,
           modifier = Modifier.weight(1f),
         )
+        Box {
+          TextButton(onClick = { qualityMenu = true }) { Text("${quality}p") }
+          DropdownMenu(expanded = qualityMenu, onDismissRequest = { qualityMenu = false }) {
+            listOf(480, 720, 1080, 1440).forEach { height ->
+              DropdownMenuItem(
+                text = { Text("${height}p") },
+                onClick = { quality = height; qualityMenu = false },
+              )
+            }
+          }
+        }
+        TextButton(onClick = { fullscreen = !fullscreen }) {
+          Text(if (fullscreen) "Fit" else "Expand")
+        }
         TextButton(onClick = onDismiss) { Text("Close") }
       }
 
-      val current = state
-      when {
-        current is VideoState.Found && !embedError ->
-          EmbeddedVideo(
+      when (val current = state) {
+        is VideoState.Found ->
+          NativeVideo(
             videoId = current.videoId,
-            onEmbedError = { embedError = true },
-            modifier = Modifier.fillMaxWidth().aspectRatio(16f / 9f),
+            maxHeight = quality,
+            audioPlayer = playerConnection?.player,
+            modifier = Modifier
+              .fillMaxWidth()
+              .then(if (fullscreen) Modifier.weight(1f) else Modifier.aspectRatio(16f / 9f)),
           )
-        current is VideoState.Loading ->
+        is VideoState.Loading ->
           Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f), contentAlignment = Alignment.Center) {
             CircularProgressIndicator()
           }
         else -> {
-          val message =
-            when {
-              current is VideoState.Offline -> "No internet connection. Connect and try again."
-              current is VideoState.NotFound -> "No matching music video was found for this song."
-              current is VideoState.Found -> "This video can't be played inside the app."
-              else -> "Couldn't load the video. Please try again."
-            }
-          Column(
-            Modifier.fillMaxWidth().padding(24.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-          ) {
+          val message = when (current) {
+            is VideoState.Offline -> "No internet connection. Connect and try again."
+            is VideoState.NotFound -> "No matching music video was found for this song."
+            is VideoState.Failed -> "Couldn't find the video. Please try again."
+            else -> "The video is unavailable."
+          }
+          Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f).padding(24.dp), contentAlignment = Alignment.Center) {
             Text(message, color = Color.White, textAlign = TextAlign.Center)
-            if (current is VideoState.Found) {
-              Spacer(Modifier.height(8.dp))
-              TextButton(
-                onClick = {
-                  context.startActivity(
-                    Intent(Intent.ACTION_VIEW, Uri.parse("https://www.youtube.com/watch?v=${current.videoId}"))
-                      .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                  )
-                }
-              ) {
-                Text("Open in YouTube")
-              }
-            }
           }
         }
       }
@@ -206,56 +201,102 @@ fun SongVideoDialog(mediaMetadata: MediaMetadata, onDismiss: () -> Unit) {
   }
 }
 
-@SuppressLint("SetJavaScriptEnabled", "JavascriptInterface")
 @Composable
-private fun EmbeddedVideo(videoId: String, onEmbedError: () -> Unit, modifier: Modifier) {
-  val html =
-    remember(videoId) {
-      """
-      <html><body style="margin:0;background:#000">
-      <div id="p"></div>
-      <script src="https://www.youtube.com/iframe_api"></script>
-      <script>
-        function onYouTubeIframeAPIReady() {
-          new YT.Player('p', {
-            width: '100%', height: '100%', videoId: '$videoId',
-            playerVars: { autoplay: 1, playsinline: 1, rel: 0, modestbranding: 1 },
-            events: { onError: function(e) { Android.onError(e.data); } }
-          });
-        }
-      </script>
-      </body></html>
-      """.trimIndent()
-    }
+private fun NativeVideo(
+  videoId: String,
+  maxHeight: Int,
+  audioPlayer: Player?,
+  modifier: Modifier,
+) {
+  val context = LocalContext.current
+  val videoPlayer = remember(context) {
+    ExoPlayer.Builder(context.applicationContext).build().apply { volume = 0f }
+  }
+  var loading by remember(videoId, maxHeight) { mutableStateOf(true) }
+  var errorMessage by remember(videoId, maxHeight) { mutableStateOf<String?>(null) }
 
-  AndroidView(
-    modifier = modifier,
-    factory = { ctx ->
-      WebView(ctx).apply {
-        settings.javaScriptEnabled = true
-        settings.domStorageEnabled = true
-        settings.mediaPlaybackRequiresUserGesture = false
-        setBackgroundColor(android.graphics.Color.BLACK)
-        addJavascriptInterface(
-          object {
-            @JavascriptInterface
-            fun onError(@Suppress("UNUSED_PARAMETER") code: Int) {
-              post { onEmbedError() }
-            }
-          },
-          "Android",
-        )
-        // Keep the embed on YouTube: no navigation anywhere else inside the app.
-        webViewClient =
-          object : WebViewClient() {
-            override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
-              val host = request.url.host.orEmpty()
-              return !(host.endsWith("youtube.com") || host.endsWith("ytimg.com") || host.endsWith("youtube-nocookie.com"))
-            }
-          }
-        loadDataWithBaseURL("https://www.youtube.com", html, "text/html", "utf-8", null)
+  DisposableEffect(videoPlayer) {
+    val listener = object : Player.Listener {
+      override fun onPlayerError(error: PlaybackException) {
+        errorMessage = "Video playback failed: ${error.errorCodeName}"
       }
-    },
-    onRelease = { it.destroy() },
-  )
+    }
+    videoPlayer.addListener(listener)
+    onDispose {
+      videoPlayer.removeListener(listener)
+      videoPlayer.release()
+    }
+  }
+
+  LaunchedEffect(videoId, maxHeight, videoPlayer) {
+    loading = true
+    errorMessage = null
+    try {
+      val stream = withContext(Dispatchers.IO) {
+        InnerTubeXResolver.extractVideo(videoId, maxHeight)
+      }
+      if (stream == null) {
+        errorMessage = "No playable video stream is available for this video."
+      } else {
+        val dataSourceFactory = DefaultHttpDataSource.Factory()
+          .setDefaultRequestProperties(stream.headers)
+        val mediaItem = MediaItem.Builder()
+          .setUri(stream.url)
+          .apply { if (stream.mimeType.isNotBlank()) setMimeType(stream.mimeType) }
+          .build()
+        val source = ProgressiveMediaSource.Factory(dataSourceFactory).createMediaSource(mediaItem)
+        videoPlayer.setMediaSource(source)
+        videoPlayer.prepare()
+        videoPlayer.seekTo(audioPlayer?.currentPosition?.coerceAtLeast(0L) ?: 0L)
+      }
+    } catch (error: Exception) {
+      errorMessage = error.message?.takeIf { it.isNotBlank() } ?: "Unable to load this video."
+    } finally {
+      loading = false
+    }
+  }
+
+  LaunchedEffect(videoPlayer, audioPlayer) {
+    while (isActive) {
+      val audio = audioPlayer
+      if (audio == null) {
+        if (videoPlayer.playbackState != Player.STATE_IDLE) videoPlayer.play()
+      } else if (!audio.isPlaying) {
+        videoPlayer.pause()
+        if (videoPlayer.playbackState != Player.STATE_IDLE &&
+          abs(videoPlayer.currentPosition - audio.currentPosition) > 80L
+        ) videoPlayer.seekTo(audio.currentPosition.coerceAtLeast(0L))
+      } else if (videoPlayer.playbackState != Player.STATE_IDLE) {
+        if (videoPlayer.playbackState != Player.STATE_BUFFERING) {
+          val drift = videoPlayer.currentPosition - audio.currentPosition
+          if (abs(drift) > 450L) videoPlayer.seekTo(audio.currentPosition.coerceAtLeast(0L))
+          val speed = audio.playbackParameters.speed
+          if (abs(videoPlayer.playbackParameters.speed - speed) > 0.02f) {
+            videoPlayer.playbackParameters = PlaybackParameters(speed)
+          }
+        }
+        videoPlayer.playWhenReady = true
+      }
+      delay(250L)
+    }
+  }
+
+  Box(modifier.background(Color.Black), contentAlignment = Alignment.Center) {
+    AndroidView(
+      modifier = Modifier.fillMaxSize(),
+      factory = { viewContext ->
+        PlayerView(viewContext).apply {
+          player = videoPlayer
+          useController = false
+          resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
+          setShutterBackgroundColor(android.graphics.Color.BLACK)
+        }
+      },
+      update = { it.player = videoPlayer },
+    )
+    if (loading) CircularProgressIndicator()
+    errorMessage?.let {
+      Text(it, color = Color.White, textAlign = TextAlign.Center, modifier = Modifier.padding(24.dp))
+    }
+  }
 }
