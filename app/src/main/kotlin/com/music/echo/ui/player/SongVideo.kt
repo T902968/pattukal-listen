@@ -103,6 +103,7 @@ internal fun pickMatchingVideo(
     ?.first
 }
 
+// Adapted video-player architecture from BitChord (GPL-3.0): https://github.com/kushagrasinghx/BitChord
 /**
  * Native video-only playback. Pattukal's existing player continues to provide audio;
  * this ExoPlayer follows its position and play state without replacing the music engine.
