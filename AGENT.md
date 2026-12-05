@@ -367,3 +367,10 @@ Ambient Mode keeps the existing album-art square and layers muted Canvas artwork
 - `settings/performance` (`PerformanceSettings.kt`, `utils/Performance.kt`): `LowEndModeKey`, `BatterySaverKey`, `ReduceAnimationsKey`; lite mode disables liquid glass in MainActivity and stops PlayerScenes; scenes capped at 30 fps.
 - Karaoke (`StereoWidenerAudioProcessor`): band-split DSP (bass and air kept, voice band attenuated), not ML stem separation.
 - Test builds (`PATTUKAL_TEST_BUILD=1`) set `BuildConfig.IS_TEST_BUILD` and never show the update prompt.
+
+## Audio quality, output info and Watch video (Nov update)
+- **Quality tiers:** `AudioQuality` (core `PreferenceKeys.kt`: LOW, OPUS = Medium, HIGH, LOSSLESS, ATMOS) with separate Wi-Fi (`AudioQualityKey`) and mobile (`AudioQualityMobileKey`) settings in Player settings. LOW makes YouTube resolve at ~64 kbps; HIGH and above ask addon servers first (`extensions/ExtensionManager.resolveStream`) and fall back to YouTube. With no addon, High/Lossless/Atmos play as Medium. No built-in JioSaavn/Tidal sources by design.
+- **Float output:** `FloatOutputKey` (default off) feeds `setEnableFloatOutput` in `MusicService.createRenderersFactory`; applies after an app restart. `playback/AudioOutputInfo.kt` records what the AudioTrack was really opened with and Player settings shows it.
+- **Watch video:** `ui/player/SongVideo.kt`. `pickMatchingVideo` (title + artist + length within 30 s, rejects covers/live/remix) over a YouTube Music video search; played with the official IFrame embed in a WebView (no stream extraction). Entry is "Watch video" in `PlayerMenu`. Audio pauses while it plays.
+- Not done: porting Auris's `PrecisionAudioSink` (replaces the DSP chain; Media3 1.7.1 lacks the `configure(AudioSinkConfig)` it overrides) and FFmpeg decoding. Both postponed.
+

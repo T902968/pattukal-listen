@@ -57,9 +57,7 @@ Pattukal is the name and branding used for this customized project, maintained i
 
 This project is based on **[Echo Music](https://github.com/EchoMusicApp/Echo-Music)**. The upstream project's code, license obligations, notices, and third-party attributions remain applicable to the portions derived from it. Pattukal does not claim authorship of the original Echo Music code or the work of its contributors.
 
-The addon audio-quality protocol is modelled on [BitChord](https://github.com/kushagrasinghx/BitChord) (GPL-3.0) by kushagrasinghx.
 
-The audio output information display is inspired by [Auris](https://github.com/OreoMuncher45/Auris) (GPL-3.0); no Auris code is included in this release.
 
 Thank you to the upstream developers and the open-source projects that made this codebase possible. See the repository's source files and license notices for relevant attributions.
 
@@ -81,3 +79,13 @@ This repository includes code derived from Echo Music, which is licensed under *
 <tr><td align="center"><a href="https://github.com/T902968"><img src="https://avatars.githubusercontent.com/u/70646190?v=4" width="60" height="60" /></a></td><td align="center"><a href="https://github.com/vyomakeshsnamputiri"><img src="https://github.com/vyomakeshsnamputiri.png" width="60" height="60" /></a></td></tr>
 </table>
 <!-- readme: contributors -end -->
+
+---
+
+## Special Thanks
+
+| Project | What was taken / inspired |
+|---|---|
+| **[BitChord](https://github.com/kushagrasinghx/BitChord)** (GPL-3.0) | Inspiration for the HTTP addon audio protocol (`/manifest.json`, `/search`, `/stream/{id}`) that Pattukal's Extensions screen speaks, and for the Low / Medium / High / Lossless quality tiers and their MB-per-hour labels. The Pattukal implementation was written for this app; no BitChord source files were copied. JioSaavn and other private-API sources were deliberately not adopted. |
+| **[Auris](https://github.com/OreoMuncher45/Auris)** (GPL-3.0) | Inspiration for showing the real audio output format (sample rate and 16-bit / 32-bit float) and for per-network (Wi-Fi / mobile) quality settings. No Auris code is included. |
+

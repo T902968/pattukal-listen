@@ -93,6 +93,7 @@ import echo.music.iad1tya.playback.ExoDownloadService
 import echo.music.iad1tya.ui.component.BottomSheetState
 import echo.music.iad1tya.ui.component.DefaultDialog
 import echo.music.iad1tya.ui.component.ListDialog
+import echo.music.iad1tya.utils.isLocalMediaId
 import echo.music.iad1tya.ui.component.Material3MenuGroup
 import echo.music.iad1tya.ui.component.Material3MenuItemData
 import echo.music.iad1tya.ui.component.NewAction
@@ -180,6 +181,13 @@ fun PlayerMenu(
   val artists = remember(mediaMetadata.artists) { mediaMetadata.artists.filter { it.id != null } }
 
   var showChoosePlaylistDialog by rememberSaveable { mutableStateOf(false) }
+  var showVideoDialog by remember { mutableStateOf(false) }
+  if (showVideoDialog) {
+    echo.music.iad1tya.ui.player.SongVideoDialog(
+      mediaMetadata = mediaMetadata,
+      onDismiss = { showVideoDialog = false },
+    )
+  }
 
   val (enableExportAsMp3) = rememberPreference(key = EnableExportAsMp3Key, defaultValue = false)
   val (exportDirectoryUri) = rememberPreference(key = ExportDirectoryUriKey, defaultValue = "")
@@ -679,6 +687,22 @@ fun PlayerMenu(
       Material3MenuGroup(
         items =
           buildList {
+            if (!mediaMetadata.id.isLocalMediaId()) {
+              add(
+                Material3MenuItemData(
+                  title = { Text(text = "Watch video") },
+                  description = { Text(text = "Matching music video, played inside Pattukal") },
+                  icon = {
+                    Icon(
+                      painter = painterResource(R.drawable.slow_motion_video),
+                      contentDescription = null,
+                      modifier = Modifier.size(24.dp)
+                    )
+                  },
+                  onClick = { showVideoDialog = true }
+                )
+              )
+            }
             if (artists.isNotEmpty()) {
               add(
                 Material3MenuItemData(
