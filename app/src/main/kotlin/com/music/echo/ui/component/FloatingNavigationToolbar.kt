@@ -232,7 +232,7 @@ private fun ToolbarItemsContainer(
       var dragDistance = 0f
       detectHorizontalDragGestures(
         onDragEnd = {
-          val currentIndex = items.indexOf(activeScreen)
+          val currentIndex = activeScreen?.let { items.indexOf(it) } ?: -1
           val nextIndex = when {
             dragDistance <= -56f -> currentIndex + 1
             dragDistance >= 56f -> currentIndex - 1
