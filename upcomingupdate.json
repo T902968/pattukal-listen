@@ -14,7 +14,10 @@
     "Player settings: optional 32-bit float audio output (off by default) and an Output info line showing the real format Android opened (sample rate, 16-bit or float). Output display idea credited to Auris / BitChord",
     "Cinema Mode video stage: accepts only exact-title, exact-artist, duration-matched YouTube Music official music-video catalog entries; no generic fan-upload fallback",
     "Watch video cinema controls: full-screen portrait and landscape layouts, synchronized seek bar, pause/play and 10-second skip controls",
-    "Sliding liquid-glass navigation: swipe between tabs with one shared moving selection pill; Podcasts tab opens the existing YouTube Music Podcasts feed"
+    "Sliding liquid-glass navigation: swipe between tabs with one shared moving selection pill; Podcasts tab opens the existing YouTube Music Podcasts feed",
+    "Cinema video upgraded: fullscreen now happens in place (no pop-up) and turns to landscape, then restores your orientation; Fit, Fill and Zoom (pinch and drag) never stretch the picture; blurred ambient background from the video; controls hide by themselves, tap toggles them, double-tap the left or right side to seek 10 seconds",
+    "Video quality: Auto picks the best stable height for your connection and device and steps down if it stalls; the manual list shows only the resolutions the video really offers",
+    "Share your Pattukal Wrapped as a picture card built from your real listening stats"
   ],
   "bug_fixes": [
     "Fixed the Settings Back button so you can leave Settings without the cross",

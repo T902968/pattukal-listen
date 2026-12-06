@@ -181,14 +181,6 @@ fun PlayerMenu(
   val artists = remember(mediaMetadata.artists) { mediaMetadata.artists.filter { it.id != null } }
 
   var showChoosePlaylistDialog by rememberSaveable { mutableStateOf(false) }
-  var showVideoDialog by remember { mutableStateOf(false) }
-  if (showVideoDialog) {
-    echo.music.iad1tya.ui.player.SongVideoDialog(
-      mediaMetadata = mediaMetadata,
-      onDismiss = { showVideoDialog = false },
-    )
-  }
-
   val (enableExportAsMp3) = rememberPreference(key = EnableExportAsMp3Key, defaultValue = false)
   val (exportDirectoryUri) = rememberPreference(key = ExportDirectoryUriKey, defaultValue = "")
   val (exportingSongIds) = rememberPreference(key = ExportingSongIdsKey, defaultValue = "")
@@ -691,7 +683,7 @@ fun PlayerMenu(
               add(
                 Material3MenuItemData(
                   title = { Text(text = "Watch video") },
-                  description = { Text(text = "Matching music video, played inside Pattukal") },
+                  description = { Text(text = "Matching music video in Cinema mode") },
                   icon = {
                     Icon(
                       painter = painterResource(R.drawable.slow_motion_video),
@@ -699,7 +691,11 @@ fun PlayerMenu(
                       modifier = Modifier.size(24.dp)
                     )
                   },
-                  onClick = { showVideoDialog = true }
+                  onClick = {
+                    // Video lives in Cinema mode now (no popup): open it on its Video stage.
+                    echo.music.iad1tya.ui.immersive.CinemaState.openVideo()
+                    onDismiss()
+                  }
                 )
               )
             }

@@ -1,77 +1,57 @@
 package echo.music.iad1tya.ui.player
 
-import android.content.Intent
-import android.net.Uri
-import androidx.compose.foundation.background
-import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.gestures.waitForUpOrCancellation
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.aspectRatio
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Slider
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import android.app.ActivityManager
+import android.content.Context
+import android.net.ConnectivityManager
+import android.os.SystemClock
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.viewinterop.AndroidView
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
+import androidx.media3.common.VideoSize
 import androidx.media3.datasource.DefaultHttpDataSource
+import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.ProgressiveMediaSource
-import androidx.media3.ui.AspectRatioFrameLayout
-import androidx.media3.ui.PlayerView
 import com.music.innertube.YouTube
 import com.music.innertube.models.SongItem
-import echo.music.iad1tya.LocalPlayerConnection
 import echo.music.iad1tya.models.MediaMetadata
 import echo.music.iad1tya.utils.InnerTubeXResolver
 import echo.music.iad1tya.utils.isInternetAvailable
+import echo.music.iad1tya.utils.rememberLitePerformance
 import kotlin.math.abs
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.isActive
 import kotlinx.coroutines.withContext
 
-private fun formatVideoTime(milliseconds: Long): String {
-  val seconds = (milliseconds / 1000L).coerceAtLeast(0L)
-  return "${seconds / 60}:${(seconds % 60).toString().padStart(2, '0')}"
-}
-
-private sealed interface VideoState {
+internal sealed interface VideoState {
   data object Loading : VideoState
   data class Found(val videoId: String) : VideoState
   data object NotFound : VideoState
   data object Offline : VideoState
   data object Failed : VideoState
+}
+
+/** How the picture sits in the stage. None of them stretch the video. */
+internal enum class VideoFit {
+  /** The whole video is visible, letterboxed when its shape differs from the stage. */
+  FIT,
+  /** Edge to edge: scaled uniformly until the stage is covered, cropping the overflow. */
+  FILL,
+  /** Fit, plus the viewer's own pinch zoom and pan. */
+  ZOOM,
 }
 
 private val NOISE =
@@ -115,26 +95,282 @@ internal fun pickMatchingVideo(
     ?.first
 }
 
+// Adapted video-player architecture from BitChord (GPL-3.0): https://github.com/kushagrasinghx/BitChord
 /**
- * Cinema Mode's inline video stage. It occupies the existing artwork area instead of opening
- * a separate dialog. Pattukal's existing audio player remains the playback authority.
+ * Everything Cinema mode's Video stage needs: one silent, video-only Media3 ExoPlayer plus the
+ * state around it. It never touches Pattukal's music player: the music keeps its own queue,
+ * timeline, sound and play state while this plays the picture on its own clock. The session lives
+ * above the stage in the tree, so moving the stage between inline and fullscreen keeps playing.
+ */
+@Stable
+internal class CinemaVideoSession(val player: ExoPlayer) {
+  var lookup by mutableStateOf<VideoState>(VideoState.Loading)
+  var stream by mutableStateOf<InnerTubeXResolver.VideoStream?>(null)
+
+  /** [AUTO], or a height the source really offers (taken from [InnerTubeXResolver.VideoStream.availableHeights]). */
+  var requestedHeight by mutableIntStateOf(AUTO)
+  /** Auto never goes above this; lowered when Auto has to back off after errors or stalls. */
+  var autoCeiling by mutableIntStateOf(Int.MAX_VALUE)
+  var retryNonce by mutableIntStateOf(0)
+
+  var fit by mutableStateOf(VideoFit.FIT)
+  var loading by mutableStateOf(true)
+  var buffering by mutableStateOf(false)
+  var isPlaying by mutableStateOf(false)
+  var wantsPlay by mutableStateOf(true)
+  var ended by mutableStateOf(false)
+  var errorMessage by mutableStateOf<String?>(null)
+  var notice by mutableStateOf<String?>(null)
+
+  /** Display size of the picture actually being decoded; 0 until the first frame size is known. */
+  var videoWidth by mutableIntStateOf(0)
+  var videoHeight by mutableIntStateOf(0)
+
+  internal var loadedVideoId: String? = null
+  private var userPaused = false
+  private var hasPlayedOnce = false
+  private var fallbackCount = 0
+  private var lastSeekAt = 0L
+  private var rebufferTimes = listOf<Long>()
+
+  fun resetForNewSong() {
+    player.stop()
+    player.clearMediaItems()
+    lookup = VideoState.Loading
+    stream = null
+    requestedHeight = AUTO
+    autoCeiling = Int.MAX_VALUE
+    loading = true
+    buffering = false
+    ended = false
+    errorMessage = null
+    notice = null
+    videoWidth = 0
+    videoHeight = 0
+    loadedVideoId = null
+    userPaused = false
+    hasPlayedOnce = false
+    fallbackCount = 0
+    rebufferTimes = emptyList()
+  }
+
+  fun togglePlay() {
+    when {
+      ended -> {
+        userPaused = false
+        player.seekTo(0L)
+        player.play()
+      }
+      player.playWhenReady -> {
+        userPaused = true
+        player.pause()
+      }
+      else -> {
+        userPaused = false
+        player.play()
+      }
+    }
+  }
+
+  fun seekBy(deltaMs: Long) {
+    val end = player.duration.takeIf { it > 0L } ?: Long.MAX_VALUE
+    seekTo((player.currentPosition + deltaMs).coerceIn(0L, end))
+  }
+
+  fun seekTo(positionMs: Long) {
+    lastSeekAt = SystemClock.elapsedRealtime()
+    player.seekTo(positionMs.coerceAtLeast(0L))
+  }
+
+  fun retry() {
+    errorMessage = null
+    fallbackCount = 0
+    retryNonce++
+  }
+
+  internal fun applyUserPause() {
+    player.playWhenReady = !userPaused
+  }
+
+  internal fun onPlayerStateChanged(playbackState: Int) {
+    buffering = playbackState == Player.STATE_BUFFERING
+    ended = playbackState == Player.STATE_ENDED
+    if (playbackState == Player.STATE_READY) loading = false
+    if (playbackState == Player.STATE_BUFFERING && hasPlayedOnce) noteRebuffer()
+  }
+
+  internal fun onPlayingChanged(playing: Boolean) {
+    isPlaying = playing
+    if (playing) hasPlayedOnce = true
+  }
+
+  internal fun onVideoSize(size: VideoSize) {
+    if (size.width > 0 && size.height > 0) {
+      // Anamorphic sources report a pixel ratio; the picture's real shape needs it.
+      videoWidth = (size.width * size.pixelWidthHeightRatio).toInt().coerceAtLeast(1)
+      videoHeight = size.height
+    }
+  }
+
+  /** The source refused or failed: step Auto down to the next real height before giving up. */
+  internal fun onPlayerFailure(error: PlaybackException) {
+    InnerTubeXResolver.onVideoRefused()
+    val current = stream?.height ?: 0
+    val lower = stream?.availableHeights?.filter { it < current }?.maxOrNull()
+    when {
+      requestedHeight != AUTO -> {
+        notice = "${requestedHeight}p couldn't be played. Back to Auto."
+        requestedHeight = AUTO
+        if (lower != null) autoCeiling = lower
+      }
+      lower != null && fallbackCount < 3 -> {
+        fallbackCount++
+        autoCeiling = lower
+      }
+      else -> {
+        loading = false
+        errorMessage = "Video playback failed (${error.errorCodeName})."
+      }
+    }
+  }
+
+  /** Three stalls inside 45 s (seeks excluded) mean the connection can't carry this height. */
+  private fun noteRebuffer() {
+    val now = SystemClock.elapsedRealtime()
+    if (now - lastSeekAt < 3_000L) return
+    rebufferTimes = (rebufferTimes + now).filter { now - it <= 45_000L }
+    if (requestedHeight != AUTO || rebufferTimes.size < 3) return
+    val current = stream?.height ?: return
+    val lower = stream?.availableHeights?.filter { it < current }?.maxOrNull() ?: return
+    rebufferTimes = emptyList()
+    notice = "Connection is slow — Auto moved to ${lower}p."
+    autoCeiling = lower
+  }
+
+  internal suspend fun load(videoId: String, autoCap: Int) {
+    loading = true
+    errorMessage = null
+    ended = false
+    val resumeAt = if (loadedVideoId == videoId) player.currentPosition.coerceAtLeast(0L) else 0L
+    val cap = if (requestedHeight != AUTO) requestedHeight else minOf(autoCap, autoCeiling)
+    val resolved =
+      try {
+        withContext(Dispatchers.IO) { InnerTubeXResolver.extractVideo(videoId, cap) }
+      } catch (e: CancellationException) {
+        throw e
+      } catch (e: Exception) {
+        errorMessage = e.message?.takeIf { it.isNotBlank() } ?: "Unable to load this video."
+        loading = false
+        return
+      }
+    if (resolved == null) {
+      errorMessage = "No playable video stream is available for this video."
+      loading = false
+      return
+    }
+    stream = resolved
+    val dataSourceFactory = DefaultHttpDataSource.Factory().setDefaultRequestProperties(resolved.headers)
+    val mediaItem =
+      MediaItem.Builder()
+        .setUri(resolved.url)
+        .apply { if (resolved.mimeType.isNotBlank()) setMimeType(resolved.mimeType) }
+        .build()
+    // Re-buffering caused by switching quality is not a connection stall.
+    lastSeekAt = SystemClock.elapsedRealtime()
+    player.setMediaSource(ProgressiveMediaSource.Factory(dataSourceFactory).createMediaSource(mediaItem), resumeAt)
+    player.prepare()
+    applyUserPause()
+    loadedVideoId = videoId
+  }
+
+  companion object {
+    const val AUTO = 0
+  }
+}
+
+/** Auto never asks for more than this: what the connection and the device can carry steadily. */
+private fun autoCap(context: Context, lite: Boolean): Int {
+  val activityManager = context.getSystemService(ActivityManager::class.java)
+  val connectivity = context.getSystemService(ConnectivityManager::class.java)
+  val metered = connectivity?.isActiveNetworkMetered ?: false
+  return when {
+    lite || activityManager?.isLowRamDevice == true -> 480
+    metered -> 720
+    else -> 1080
+  }
+}
+
+/**
+ * Creates the video session for Cinema mode's Video stage and owns its lifetime: the player is
+ * built here, paused when the app stops, and released as soon as this leaves composition.
  */
 @Composable
-fun CinemaSongVideo(mediaMetadata: MediaMetadata?, modifier: Modifier = Modifier) {
+internal fun rememberCinemaVideoSession(mediaMetadata: MediaMetadata?): CinemaVideoSession {
   val context = LocalContext.current
-  val audioPlayer = LocalPlayerConnection.current?.player
-  var state by remember(mediaMetadata?.id) { mutableStateOf<VideoState>(VideoState.Loading) }
-  var fullscreen by remember(mediaMetadata?.id) { mutableStateOf(false) }
+  val lite = rememberLitePerformance()
+  val session =
+    remember {
+      val loadControl =
+        if (lite) DefaultLoadControl.Builder().setBufferDurationsMs(5_000, 15_000, 1_500, 3_000).build()
+        else DefaultLoadControl()
+      val player =
+        ExoPlayer.Builder(context.applicationContext).setLoadControl(loadControl).build().apply {
+          volume = 0f // video-only; sound is the music player's job
+          playWhenReady = true
+        }
+      CinemaVideoSession(player)
+    }
 
+  val lifecycleOwner = LocalLifecycleOwner.current
+  DisposableEffect(session, lifecycleOwner) {
+    val player = session.player
+    val listener =
+      object : Player.Listener {
+        override fun onPlaybackStateChanged(playbackState: Int) = session.onPlayerStateChanged(playbackState)
+
+        override fun onIsPlayingChanged(isPlaying: Boolean) = session.onPlayingChanged(isPlaying)
+
+        override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
+          session.wantsPlay = playWhenReady
+        }
+
+        override fun onVideoSizeChanged(videoSize: VideoSize) = session.onVideoSize(videoSize)
+
+        override fun onPlayerError(error: PlaybackException) = session.onPlayerFailure(error)
+      }
+    player.addListener(listener)
+
+    // Leaving the app pauses the picture instead of decoding in the background.
+    var resumeOnStart = false
+    fun onLifecycle(event: Lifecycle.Event) {
+      if (event == Lifecycle.Event.ON_STOP) {
+        resumeOnStart = player.isPlaying
+        player.pause()
+      } else if (event == Lifecycle.Event.ON_START && resumeOnStart) {
+        resumeOnStart = false
+        player.play()
+      }
+    }
+    val observer = LifecycleEventObserver { _, event -> onLifecycle(event) }
+    lifecycleOwner.lifecycle.addObserver(observer)
+
+    onDispose {
+      lifecycleOwner.lifecycle.removeObserver(observer)
+      player.removeListener(listener)
+      player.release()
+    }
+  }
+
+  // Find the video for the current song; a new song starts a fresh lookup and a fresh zoom.
   LaunchedEffect(mediaMetadata?.id) {
+    session.resetForNewSong()
     val metadata = mediaMetadata
     if (metadata == null) {
-      state = VideoState.NotFound
+      session.lookup = VideoState.NotFound
       return@LaunchedEffect
     }
-    state = VideoState.Loading
     if (!isInternetAvailable(context)) {
-      state = VideoState.Offline
+      session.lookup = VideoState.Offline
       return@LaunchedEffect
     }
     val artists = metadata.artists.map { it.name }
@@ -142,305 +378,16 @@ fun CinemaSongVideo(mediaMetadata: MediaMetadata?, modifier: Modifier = Modifier
     YouTube.search(query, YouTube.SearchFilter.FILTER_VIDEO)
       .onSuccess { result ->
         val match = pickMatchingVideo(result.items, metadata.title, artists, metadata.duration)
-        state = if (match != null) VideoState.Found(match.id) else VideoState.NotFound
+        session.lookup = if (match != null) VideoState.Found(match.id) else VideoState.NotFound
       }
-      .onFailure { state = VideoState.Failed }
+      .onFailure { session.lookup = VideoState.Failed }
   }
 
-  Box(modifier.background(Color.Black), contentAlignment = Alignment.Center) {
-    when (val current = state) {
-      is VideoState.Found -> {
-        if (!fullscreen) {
-          NativeVideo(
-            videoId = current.videoId,
-            maxHeight = 1080,
-            audioPlayer = null,
-            modifier = Modifier.fillMaxSize(),
-          )
-          TextButton(
-            onClick = { fullscreen = true },
-            modifier = Modifier.align(Alignment.TopEnd).padding(8.dp),
-          ) {
-            Text("Fullscreen", color = Color.White)
-          }
-        }
-      }
-      is VideoState.Loading -> CircularProgressIndicator(color = Color.White)
-      else -> {
-        val message = when (current) {
-          is VideoState.Offline -> "Video needs an internet connection."
-          is VideoState.NotFound -> "No matching video found."
-          is VideoState.Failed -> "Couldn't check for a video."
-          else -> "Video unavailable."
-        }
-        Text(message, color = Color.White, textAlign = TextAlign.Center, modifier = Modifier.padding(24.dp))
-      }
-    }
-  }
-  if (fullscreen && mediaMetadata != null) {
-    SongVideoDialog(mediaMetadata = mediaMetadata, onDismiss = { fullscreen = false })
-  }
-}
-
-// Adapted video-player architecture from BitChord (GPL-3.0): https://github.com/kushagrasinghx/BitChord
-/**
- * Native video-only playback. Pattukal's existing player continues to provide audio;
- * this ExoPlayer follows its position and play state without replacing the music engine.
- */
-@Composable
-fun SongVideoDialog(mediaMetadata: MediaMetadata, onDismiss: () -> Unit) {
-  val context = LocalContext.current
-  val playerConnection = LocalPlayerConnection.current
-  var state by remember { mutableStateOf<VideoState>(VideoState.Loading) }
-  var quality by remember { mutableIntStateOf(1080) }
-  var qualityMenu by remember { mutableStateOf(false) }
-  var fullscreen by remember { mutableStateOf(false) }
-
-  LaunchedEffect(mediaMetadata.id) {
-    state = VideoState.Loading
-    if (!isInternetAvailable(context)) {
-      state = VideoState.Offline
-      return@LaunchedEffect
-    }
-    val artistNames = mediaMetadata.artists.map { it.name }
-    val query = (mediaMetadata.title + " " + artistNames.firstOrNull().orEmpty()).trim()
-    YouTube.search(query, YouTube.SearchFilter.FILTER_VIDEO)
-      .onSuccess { result ->
-        val match = pickMatchingVideo(result.items, mediaMetadata.title, artistNames, mediaMetadata.duration)
-        state = if (match != null) VideoState.Found(match.id) else VideoState.NotFound
-      }
-      .onFailure { state = VideoState.Failed }
+  // (Re)load the stream when the video, the chosen quality or Auto's ceiling changes.
+  val videoId = (session.lookup as? VideoState.Found)?.videoId
+  LaunchedEffect(videoId, session.requestedHeight, session.autoCeiling, session.retryNonce) {
+    if (videoId != null) session.load(videoId, autoCap(context, lite))
   }
 
-  Dialog(
-    onDismissRequest = onDismiss,
-    properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
-  ) {
-    Box(Modifier.fillMaxSize().background(Color.Black), contentAlignment = Alignment.Center) {
-      Column(
-        Modifier
-          .fillMaxSize()
-          .background(Color.Black),
-      ) {
-      if (!fullscreen) Row(
-        Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween,
-      ) {
-        Text(
-          mediaMetadata.title,
-          style = MaterialTheme.typography.titleMedium,
-          color = Color.White,
-          maxLines = 1,
-          modifier = Modifier.weight(1f),
-        )
-        Box {
-          TextButton(onClick = { qualityMenu = true }) { Text("${quality}p") }
-          DropdownMenu(expanded = qualityMenu, onDismissRequest = { qualityMenu = false }) {
-            listOf(480, 720, 1080, 1440).forEach { height ->
-              DropdownMenuItem(
-                text = { Text("${height}p") },
-                onClick = { quality = height; qualityMenu = false },
-              )
-            }
-          }
-        }
-        TextButton(onClick = { fullscreen = !fullscreen }) {
-          Text(if (fullscreen) "Fit" else "Expand")
-        }
-        TextButton(onClick = onDismiss) { Text("Close") }
-      }
-
-      when (val current = state) {
-        is VideoState.Found ->
-          NativeVideo(
-            videoId = current.videoId,
-            maxHeight = quality,
-            audioPlayer = null,
-            modifier = Modifier
-              .fillMaxWidth()
-              .weight(1f),
-          )
-        is VideoState.Loading ->
-          Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f), contentAlignment = Alignment.Center) {
-            CircularProgressIndicator()
-          }
-        else -> {
-          val message = when (current) {
-            is VideoState.Offline -> "No internet connection. Connect and try again."
-            is VideoState.NotFound -> "No matching music video was found for this song."
-            is VideoState.Failed -> "Couldn't find the video. Please try again."
-            else -> "The video is unavailable."
-          }
-          Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f).padding(24.dp), contentAlignment = Alignment.Center) {
-            Text(message, color = Color.White, textAlign = TextAlign.Center)
-          }
-        }
-      }
-      }
-    }
-  }
-}
-
-@Composable
-private fun NativeVideo(
-  videoId: String,
-  maxHeight: Int,
-  audioPlayer: Player?,
-  modifier: Modifier,
-) {
-  val context = LocalContext.current
-  val videoPlayer = remember(context) {
-    ExoPlayer.Builder(context.applicationContext).build().apply { volume = 0f }
-  }
-  var loading by remember(videoId, maxHeight) { mutableStateOf(true) }
-  var errorMessage by remember(videoId, maxHeight) { mutableStateOf<String?>(null) }
-  var currentPosition by remember(videoId) { mutableLongStateOf(0L) }
-  var duration by remember(videoId) { mutableLongStateOf(0L) }
-  var isVideoPlaying by remember(videoId) { mutableStateOf(false) }
-  var userPaused by remember(videoId) { mutableStateOf(false) }
-  var controlsVisible by remember(videoId) { mutableStateOf(true) }
-  var lastTapAt by remember(videoId) { mutableLongStateOf(0L) }
-
-  DisposableEffect(videoPlayer) {
-    val listener = object : Player.Listener {
-      override fun onPlayerError(error: PlaybackException) {
-        errorMessage = "Video playback failed: ${error.errorCodeName}"
-      }
-    }
-    videoPlayer.addListener(listener)
-    onDispose {
-      videoPlayer.removeListener(listener)
-      videoPlayer.release()
-    }
-  }
-
-  LaunchedEffect(videoId, maxHeight, videoPlayer) {
-    loading = true
-    errorMessage = null
-    try {
-      val stream = withContext(Dispatchers.IO) {
-        InnerTubeXResolver.extractVideo(videoId, maxHeight)
-      }
-      if (stream == null) {
-        errorMessage = "No playable video stream is available for this video."
-      } else {
-        val dataSourceFactory = DefaultHttpDataSource.Factory()
-          .setDefaultRequestProperties(stream.headers)
-        val mediaItem = MediaItem.Builder()
-          .setUri(stream.url)
-          .apply { if (stream.mimeType.isNotBlank()) setMimeType(stream.mimeType) }
-          .build()
-        val source = ProgressiveMediaSource.Factory(dataSourceFactory).createMediaSource(mediaItem)
-        videoPlayer.setMediaSource(source)
-        videoPlayer.prepare()
-        videoPlayer.seekTo(audioPlayer?.currentPosition?.coerceAtLeast(0L) ?: 0L)
-      }
-    } catch (error: Exception) {
-      errorMessage = error.message?.takeIf { it.isNotBlank() } ?: "Unable to load this video."
-    } finally {
-      loading = false
-    }
-  }
-
-  LaunchedEffect(videoPlayer) {
-    videoPlayer.playWhenReady = true
-    while (isActive) {
-      if (!userPaused && videoPlayer.playbackState != Player.STATE_IDLE) videoPlayer.play()
-      currentPosition = videoPlayer.currentPosition.coerceAtLeast(0L)
-      duration = videoPlayer.duration.takeIf { it > 0L } ?: 0L
-      isVideoPlaying = videoPlayer.isPlaying
-      delay(250L)
-    }
-  }
-  LaunchedEffect(controlsVisible, isVideoPlaying) {
-    if (controlsVisible && isVideoPlaying) {
-      delay(2800L)
-      controlsVisible = false
-    }
-  }
-
-  Box(modifier.background(Color.Black), contentAlignment = Alignment.Center) {
-    AndroidView(
-      modifier = Modifier.fillMaxSize().pointerInput(videoId) {
-        awaitEachGesture {
-          awaitFirstDown(requireUnconsumed = false)
-          val up = waitForUpOrCancellation()
-          if (up != null) {
-            val now = System.currentTimeMillis()
-            val delta = now - lastTapAt
-            if (delta < 280L) {
-              val forward = up.position.x > size.width / 2f
-              val target = (videoPlayer.currentPosition + if (forward) 10_000L else -10_000L)
-                .coerceAtLeast(0L)
-              videoPlayer.seekTo(if (duration > 0L) target.coerceAtMost(duration) else target)
-              controlsVisible = true
-              lastTapAt = 0L
-            } else {
-              lastTapAt = now
-              controlsVisible = !controlsVisible
-            }
-          }
-        }
-      },
-      factory = { viewContext ->
-        PlayerView(viewContext).apply {
-          player = videoPlayer
-          useController = false
-          resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
-          setShutterBackgroundColor(android.graphics.Color.BLACK)
-        }
-      },
-      update = { it.player = videoPlayer },
-    )
-    if (loading) CircularProgressIndicator()
-    errorMessage?.let {
-      Text(it, color = Color.White, textAlign = TextAlign.Center, modifier = Modifier.padding(24.dp))
-    }
-
-    if (controlsVisible) Column(
-      modifier = Modifier
-        .align(Alignment.BottomCenter)
-        .fillMaxWidth()
-        .background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.88f))))
-        .padding(horizontal = 12.dp, vertical = 8.dp)
-    ) {
-      Slider(
-        value = currentPosition.toFloat().coerceIn(0f, duration.coerceAtLeast(1L).toFloat()),
-        onValueChange = { requested ->
-          val target = requested.toLong().coerceAtLeast(0L)
-          videoPlayer.seekTo(target)
-          currentPosition = target
-        },
-        valueRange = 0f..duration.coerceAtLeast(1L).toFloat(),
-        enabled = duration > 0L,
-      )
-      Row(
-        modifier = Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween,
-      ) {
-        Text(formatVideoTime(currentPosition), color = Color.White)
-        TextButton(onClick = {
-          val target = (videoPlayer.currentPosition - 10_000L).coerceAtLeast(0L)
-          videoPlayer.seekTo(target)
-        }) { Text("−10s", color = Color.White) }
-        TextButton(onClick = {
-          if (videoPlayer.isPlaying) {
-            userPaused = true
-            videoPlayer.pause()
-          } else {
-            userPaused = false
-            videoPlayer.play()
-          }
-        }) { Text(if (isVideoPlaying) "Pause" else "Play", color = Color.White) }
-        TextButton(onClick = {
-          val end = duration.takeIf { it > 0L } ?: Long.MAX_VALUE
-          val target = (videoPlayer.currentPosition + 10_000L).coerceAtMost(end)
-          videoPlayer.seekTo(target)
-        }) { Text("+10s", color = Color.White) }
-        Text(formatVideoTime(duration), color = Color.White)
-      }
-    }
-  }
+  return session
 }

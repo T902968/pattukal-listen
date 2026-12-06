@@ -86,7 +86,7 @@ import echo.music.iad1tya.R
 import echo.music.iad1tya.constants.CinemaDefaultModeKey
 import echo.music.iad1tya.constants.CinemaParallaxKey
 import echo.music.iad1tya.ui.player.InlineLyricsView
-import echo.music.iad1tya.ui.player.CinemaSongVideo
+import echo.music.iad1tya.ui.player.rememberCinemaVideoSession
 import echo.music.iad1tya.utils.rememberPreference
 import androidx.datastore.preferences.core.edit
 import echo.music.iad1tya.utils.dataStore
@@ -100,6 +100,8 @@ object CinemaState {
   var pendingMode by mutableStateOf<Int?>(null)
   fun open() { visible = true }
   fun openLyrics() { pendingMode = 1; visible = true }
+  /** Opens Cinema mode on its Video stage (0), e.g. from the player menu's "Watch video". */
+  fun openVideo() { pendingMode = 0; visible = true }
   fun close() { visible = false }
 }
 
@@ -158,6 +160,14 @@ private fun CinemaContent(navController: NavController) {
   var mode by remember { mutableIntStateOf((CinemaState.pendingMode ?: defaultMode).coerceIn(0, 4)) }
   LaunchedEffect(Unit) { CinemaState.pendingMode = null }
   var cityVisual by remember { mutableStateOf(false) }
+
+  // The video player exists only while the Video stage is selected, so no player lingers behind
+  // other modes. Fullscreen happens in place (no dialog): the same session just fills the screen.
+  var videoFullscreen by remember { mutableStateOf(false) }
+  val videoSession = if (mode == 0) rememberCinemaVideoSession(mediaMetadata) else null
+  VideoFullscreenEffect(active = videoFullscreen && mode == 0)
+  // Registered after the Cinema BackHandler above, so back leaves fullscreen first.
+  BackHandler(enabled = videoFullscreen) { videoFullscreen = false }
 
   val motion = rememberMotionSettings()
   val reactive = rememberReactive(playing = isPlaying, motion = motion, active = true)
@@ -298,10 +308,15 @@ private fun CinemaContent(navController: NavController) {
           when (m) {
             0 -> {
               Box(Modifier.fillMaxSize().clip(RoundedCornerShape(26.dp))) {
-                CinemaSongVideo(
-                  mediaMetadata = mediaMetadata,
-                  modifier = Modifier.fillMaxSize(),
-                )
+                if (videoSession != null && !videoFullscreen) {
+                  CinemaVideoStage(
+                    session = videoSession,
+                    mediaMetadata = mediaMetadata,
+                    fullscreen = false,
+                    onToggleFullscreen = { videoFullscreen = true },
+                    modifier = Modifier.fillMaxSize(),
+                  )
+                }
               }
             }
             1 -> {
@@ -483,6 +498,17 @@ private fun CinemaContent(navController: NavController) {
         }
         CinemaButton(R.drawable.skip_next, "Next", 54.dp, filled = false) { playerConnection.seekToNext() }
       }
+    }
+
+    // ---- fullscreen video: the same stage, edge to edge above all Cinema chrome ----
+    if (videoSession != null && videoFullscreen) {
+      CinemaVideoStage(
+        session = videoSession,
+        mediaMetadata = mediaMetadata,
+        fullscreen = true,
+        onToggleFullscreen = { videoFullscreen = false },
+        modifier = Modifier.fillMaxSize(),
+      )
     }
   }
 }
