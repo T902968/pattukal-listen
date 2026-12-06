@@ -55,6 +55,7 @@ import echo.music.iad1tya.models.toMediaMetadata
 import echo.music.iad1tya.playback.queues.YouTubeQueue
 import echo.music.iad1tya.playback.queues.ListQueue
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -277,6 +278,34 @@ fun WrappedScreen(navController: NavController) {
           2 -> WrapTopArtist(artists.firstOrNull()?.artist?.name, artists.firstOrNull()?.artist?.thumbnailUrl, artists.drop(1).mapNotNull { it.artist.name })
           else -> WrappedGridPage(navController)
         }
+      }
+    }
+    // Share: a card drawn from the same real statistics, only when there is history to share
+    if (hasHistory) {
+      val context = LocalContext.current
+      val scope = rememberCoroutineScope()
+      Box(
+        Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(top = 22.dp, end = 14.dp)
+          .size(40.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.16f))
+          .clickable(onClickLabel = "Share your Wrapped") {
+            val list = songs.orEmpty()
+            scope.launch {
+              runCatching {
+                WrappedShare.share(
+                  context = context,
+                  year = year,
+                  minutes = minutes,
+                  daysElapsed = LocalDate.now().dayOfYear,
+                  songs = list.map { it.song.title to it.artists.joinToString { a -> a.name } },
+                  artists = artists.mapNotNull { it.artist.name },
+                  artworkUrl = list.firstOrNull()?.song?.thumbnailUrl,
+                )
+              }.onFailure { Toast.makeText(context, "Couldn't create the card", Toast.LENGTH_SHORT).show() }
+            }
+          },
+        contentAlignment = Alignment.Center,
+      ) {
+        Icon(painterResource(R.drawable.share), contentDescription = "Share your Wrapped", tint = Color.White, modifier = Modifier.size(20.dp))
       }
     }
     // story progress bars
