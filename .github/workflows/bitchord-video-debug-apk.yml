@@ -1,4 +1,4 @@
-name: Pattukal BitChord Video Debug APK
+name: Pattukal BitChord Video Optimized APK
 
 on:
   push:
@@ -14,7 +14,7 @@ permissions:
 
 jobs:
   build-debug-apk:
-    name: Build Universal GMS Debug APK
+    name: Build Universal GMS Optimized APK
     runs-on: ubuntu-latest
     steps:
       - name: Checkout Pattukal
@@ -50,7 +50,7 @@ jobs:
           PATTUKAL_TEST_BUILD: "1"
         run: |
           chmod +x gradlew
-          ./gradlew assembleUniversalGmsDebug --console=plain 2>&1 | tee "$RUNNER_TEMP/gradle.log"
+          ./gradlew assembleUniversalGmsOptimized --console=plain 2>&1 | tee "$RUNNER_TEMP/gradle.log"
           exit "${PIPESTATUS[0]}"
 
       - name: Upload build log on failure
@@ -61,10 +61,10 @@ jobs:
           path: ${{ runner.temp }}/gradle.log
           retention-days: 3
 
-      - name: Upload debug test APK
+      - name: Upload optimized APK
         uses: actions/upload-artifact@v7
         with:
-          name: Pattukal-BitChord-Video-Debug-APK
+          name: Pattukal-BitChord-Video-Optimized-APK
           path: app/build/outputs/apk/**/*.apk
           if-no-files-found: error
           retention-days: 7

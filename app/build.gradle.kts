@@ -102,6 +102,9 @@ android {
     create("universal") {
       dimension = "abi"
       buildConfigField("String", "ARCHITECTURE", "\"universal\"")
+      // One APK for real phones: the x86 / x86_64 emulator libraries are dropped
+      // to cut its size. Use the x86 / x86_64 flavors for emulators.
+      ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
     }
     create("arm64") {
       dimension = "abi"

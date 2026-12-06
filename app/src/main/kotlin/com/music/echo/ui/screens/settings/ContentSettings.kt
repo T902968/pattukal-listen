@@ -64,6 +64,9 @@ import echo.music.iad1tya.LocalPlayerAwareWindowInsets
 import echo.music.iad1tya.R
 import echo.music.iad1tya.constants.AlbumCanvasEnabledKey
 import echo.music.iad1tya.constants.AppLanguageKey
+import echo.music.iad1tya.constants.AppRatingKey
+import echo.music.iad1tya.constants.RatePromptDoneKey
+import echo.music.iad1tya.ui.component.RatePromptDialog
 import echo.music.iad1tya.constants.ContentCountryKey
 import echo.music.iad1tya.constants.ContentLanguageKey
 import echo.music.iad1tya.constants.CountryCodeToName
@@ -394,12 +397,33 @@ fun ContentSettings(
 
   var showAppLanguageDialog by rememberSaveable { mutableStateOf(false) }
 
+  // Asked once, right after a language is picked. rememberSaveable because
+  // changing the language recreates the activity.
+  var showRatePrompt by rememberSaveable { mutableStateOf(false) }
+  val (ratePromptDone, onRatePromptDoneChange) =
+    rememberPreference(key = RatePromptDoneKey, defaultValue = false)
+  val (_, onAppRatingChange) = rememberPreference(key = AppRatingKey, defaultValue = 0)
+  if (showRatePrompt) {
+    RatePromptDialog(
+      onSubmit = { stars ->
+        onAppRatingChange(stars)
+        onRatePromptDoneChange(true)
+        showRatePrompt = false
+      },
+      onDismiss = {
+        onRatePromptDoneChange(true)
+        showRatePrompt = false
+      },
+    )
+  }
+
   if (showAppLanguageDialog) {
     EnumDialog(
       onDismiss = { showAppLanguageDialog = false },
       onSelect = {
         onAppLanguageChange(it)
         showAppLanguageDialog = false
+        if (!ratePromptDone) showRatePrompt = true
       },
       title = stringResource(R.string.app_language),
       current = appLanguage,

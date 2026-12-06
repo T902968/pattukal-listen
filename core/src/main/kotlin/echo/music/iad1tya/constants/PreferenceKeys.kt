@@ -91,6 +91,12 @@ enum class SliderStyle {
 
 const val SYSTEM_DEFAULT = "SYSTEM_DEFAULT"
 val AppLanguageKey = stringPreferencesKey("appLanguage")
+
+/** The 1-5 stars the user gave the app in the one-time rating prompt; 0 until they rate. */
+val AppRatingKey = intPreferencesKey("appRating")
+
+/** Set once the rating prompt has been answered or closed, so it never repeats. */
+val RatePromptDoneKey = booleanPreferencesKey("ratePromptDone")
 val ContentLanguageKey = stringPreferencesKey("contentLanguage")
 val ContentCountryKey = stringPreferencesKey("contentCountry")
 val SuggestionRegionKey = stringPreferencesKey("suggestionRegion")
