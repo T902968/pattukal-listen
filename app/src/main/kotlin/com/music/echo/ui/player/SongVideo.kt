@@ -3,6 +3,9 @@ package echo.music.iad1tya.ui.player
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -31,6 +34,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -102,7 +106,8 @@ internal fun pickMatchingVideo(
         val haystack = vt + " " + v.artists.joinToString(" ") { norm(it.name) }
         if (wantedArtists.none { haystack.contains(it) }) return@mapNotNull null
       }
-      val diff = if (durationSec > 0 && v.duration != null) abs(v.duration - durationSec) else 0
+      val videoDuration = v.duration
+      val diff = if (durationSec > 0 && videoDuration != null) abs(videoDuration - durationSec) else 0
       if (diff > 30) return@mapNotNull null
       v to (diff + if (v.isVideoSong) 0 else 15)
     }
@@ -359,7 +364,7 @@ private fun NativeVideo(
     AndroidView(
       modifier = Modifier.fillMaxSize().pointerInput(videoId) {
         awaitEachGesture {
-          val down = awaitFirstDown(requireUnconsumed = false)
+          awaitFirstDown(requireUnconsumed = false)
           val up = waitForUpOrCancellation()
           if (up != null) {
             val now = System.currentTimeMillis()
