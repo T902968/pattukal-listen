@@ -17,7 +17,8 @@
     "Sliding liquid-glass navigation: swipe between tabs with one shared moving selection pill; Podcasts tab opens the existing YouTube Music Podcasts feed",
     "Cinema video upgraded: fullscreen now happens in place (no pop-up) and turns to landscape, then restores your orientation; Fit, Fill and Zoom (pinch and drag) never stretch the picture; blurred ambient background from the video; controls hide by themselves, tap toggles them, double-tap the left or right side to seek 10 seconds",
     "Video quality: Auto picks the best stable height for your connection and device and steps down if it stalls; the manual list shows only the resolutions the video really offers",
-    "Share your Pattukal Wrapped as a picture card built from your real listening stats"
+    "Share your Pattukal Wrapped as a picture card built from your real listening stats",
+    "Nature theme and liquid glass player background are the new defaults; glass bubble on the navigation bar; frosted glass on Settings panels, menus and the top bar"
   ],
   "bug_fixes": [
     "Fixed the Settings Back button so you can leave Settings without the cross",
@@ -25,7 +26,8 @@
     "Home rows no longer reshuffle or jump while you scroll or refresh",
     "Removed the gesture pop-up notifications",
     "Fixed the player edit button hiding under the status bar",
-    "Removed the Home snow globe"
+    "Removed the Home snow globe",
+    "Smoother player background: the liquid glass blur no longer recomputes every frame while it rotates"
   ],
   "contributors": []
 }

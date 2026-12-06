@@ -59,6 +59,8 @@ This project is based on **[Echo Music](https://github.com/EchoMusicApp/Echo-Mus
 
 
 
+The frosted glass look is based on the "iOS Liquid Glass" CodePen by Sachin Kizhakkepurath (MIT licence), re-created natively; no web code is included.
+
 Thank you to the upstream developers and the open-source projects that made this codebase possible. See the repository's source files and license notices for relevant attributions.
 
 ## License

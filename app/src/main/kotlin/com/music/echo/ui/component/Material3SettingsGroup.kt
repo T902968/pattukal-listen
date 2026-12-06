@@ -57,16 +57,10 @@ fun Material3SettingsGroup(
         .clip(shape)
         .background(
           Brush.verticalGradient(
-            listOf(scheme.surfaceContainerHigh.copy(alpha = 0.72f), scheme.surfaceContainer.copy(alpha = 0.60f))
+            listOf(scheme.surfaceContainerHigh.copy(alpha = 0.55f), scheme.surfaceContainer.copy(alpha = 0.42f))
           )
         )
-        .border(
-          1.dp,
-          Brush.linearGradient(
-            listOf(Color.White.copy(alpha = 0.20f), scheme.outlineVariant.copy(alpha = 0.10f), scheme.primary.copy(alpha = 0.22f))
-          ),
-          shape,
-        )
+        .frostedGlass(shape, wash = 0.05f)
     ) {
       items.forEachIndexed { index, item ->
         Material3SettingsItemRow(item, compact, scrollState)
