@@ -100,8 +100,9 @@ internal fun pickMatchingVideo(
       }
       if (!artistMatch) return@mapNotNull null
 
-      val durationDiff = if (durationSec > 0 && video.duration != null) abs(video.duration - durationSec) else 45
-      if (durationSec > 0 && video.duration != null && durationDiff > 60) return@mapNotNull null
+      val videoDuration = video.duration
+      val durationDiff = if (durationSec > 0 && videoDuration != null) abs(videoDuration - durationSec) else 45
+      if (durationSec > 0 && videoDuration != null && durationDiff > 60) return@mapNotNull null
 
       // Prefer exact title, matching artist and duration; official/OMV hints rank higher.
       val officialHint = listOf("official", "music video", "video song", "full video").any { it in rawTitle }
