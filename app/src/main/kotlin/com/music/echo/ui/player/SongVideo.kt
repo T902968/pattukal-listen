@@ -77,9 +77,11 @@ internal fun pickMatchingVideo(
 
   return items
     .filterIsInstance<SongItem>()
-    // MUSIC_VIDEO_TYPE_OMV is YouTube Music's Official Music Video classification.
-    .filter { it.musicVideoType?.endsWith("_OMV") == true }
     .mapNotNull { video ->
+      val rawTitle = video.title.lowercase()
+      // Do not require OMV: genuine song videos and distributor uploads may lack that label.
+      if (REJECT_WORDS.any { rawTitle.contains(it) }) return@mapNotNull null
+
       val videoTitle = norm(video.title)
       if (videoTitle.isBlank()) return@mapNotNull null
       val exactTitle = videoTitle == wantedTitle
@@ -91,14 +93,24 @@ internal fun pickMatchingVideo(
       if (!titleMatch) return@mapNotNull null
 
       val videoArtists = video.artists.map { norm(it.name) }.filter(String::isNotBlank)
-      if (wantedArtists.isNotEmpty() && wantedArtists.none { wanted ->
-          videoArtists.any { actual -> actual == wanted || actual.contains(wanted) || wanted.contains(actual) }
-        }
-      ) return@mapNotNull null
+      val artistMatch = wantedArtists.isEmpty() || videoArtists.isEmpty() || wantedArtists.any { wanted ->
+        videoArtists.any { actual -> actual == wanted || actual.contains(wanted) || wanted.contains(actual) }
+      }
+      if (!artistMatch) return@mapNotNull null
 
-      val durationDiff = if (durationSec > 0 && video.duration != null) abs(video.duration - durationSec) else 20
-      if (durationDiff > 30) return@mapNotNull null
-      video to ((if (exactTitle) 0 else 8) + durationDiff)
+      val durationDiff = if (durationSec > 0 && video.duration != null) abs(video.duration - durationSec) else 45
+      if (durationSec > 0 && video.duration != null && durationDiff > 60) return@mapNotNull null
+
+      // Prefer exact title, matching artist and duration; official/OMV hints rank higher.
+      val officialHint = listOf("official", "music video", "video song", "full video").any { it in rawTitle }
+      val omvHint = video.musicVideoType?.endsWith("_OMV") == true
+      val score =
+        (if (exactTitle) 0 else 12) +
+          (if (videoArtists.isNotEmpty() && artistMatch) 0 else 10) +
+          durationDiff +
+          (if (officialHint) -15 else 0) +
+          (if (omvHint) -25 else 0)
+      video to score
     }
     .minByOrNull { it.second }
     ?.first
@@ -384,8 +396,14 @@ internal fun rememberCinemaVideoSession(mediaMetadata: MediaMetadata?): CinemaVi
     }
     val artists = metadata.artists.map { it.name }
     val baseQuery = (metadata.title + " " + artists.firstOrNull().orEmpty()).trim()
-    // Search official-video phrases first; autoplay still requires OMV metadata and track matching.
-    val queries = listOf("$baseQuery official music video", "$baseQuery official video", baseQuery).distinct()
+    // Search broadly because many genuine song videos are not tagged as OMV.
+    val queries = listOf(
+      "$baseQuery official music video",
+      "$baseQuery music video",
+      "$baseQuery video song",
+      "$baseQuery full video",
+      baseQuery,
+    ).distinct()
     val candidates = linkedMapOf<String, com.music.innertube.models.YTItem>()
     var searchSucceeded = false
     for (query in queries) {
