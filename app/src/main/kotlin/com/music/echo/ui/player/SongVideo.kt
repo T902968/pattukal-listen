@@ -80,7 +80,9 @@ internal fun pickMatchingVideo(
     .mapNotNull { video ->
       val rawTitle = video.title.lowercase()
       // Do not require OMV: genuine song videos and distributor uploads may lack that label.
-      if (REJECT_WORDS.any { rawTitle.contains(it) }) return@mapNotNull null
+      if (REJECT_WORDS.any { Regex("""\\b${Regex.escape(it)}\\b""", RegexOption.IGNORE_CASE).containsMatchIn(rawTitle) }) {
+        return@mapNotNull null
+      }
 
       val videoTitle = norm(video.title)
       if (videoTitle.isBlank()) return@mapNotNull null
