@@ -1682,6 +1682,7 @@ class MainActivity : ComponentActivity() {
                             echo.music.iad1tya.ui.component.LiquidSongOpenHost(buddyLook)
               echo.music.iad1tya.ui.component.GestureMusicOverlay()
               echo.music.iad1tya.ui.component.GestureMusicFirstRun()
+              echo.music.iad1tya.ui.component.RatePromptHost()
             }
             echo.music.iad1tya.ui.component.WinterEffectsOverlay()
             if (startup.visible) {

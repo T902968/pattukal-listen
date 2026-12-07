@@ -43,12 +43,13 @@ const val WEB3FORMS_ACCESS_KEY = "0ff633cb-668b-4efa-aaec-a098c335066c"
  * Sends a bug report straight to [BUG_REPORT_EMAIL] over HTTPS (FormSubmit relay), so the user never
  * has to open an email app. Returns true when the relay accepted the report.
  */
-suspend fun sendBugReport(message: String, contact: String): Boolean =
+suspend fun sendBugReport(message: String, contact: String, subject: String? = null): Boolean =
   withContext(Dispatchers.IO) {
     runCatching {
+      val mailSubject = subject ?: "Pattukal bug report (v${BuildConfig.VERSION_NAME})"
       val body =
         listOf(
-            "_subject" to "Pattukal bug report (v${BuildConfig.VERSION_NAME})",
+            "_subject" to mailSubject,
             "_template" to "table",
             "_captcha" to "false",
             "bug" to message,
@@ -62,7 +63,7 @@ suspend fun sendBugReport(message: String, contact: String): Boolean =
           }
       val useWeb3 = WEB3FORMS_ACCESS_KEY.isNotBlank()
       val endpoint = if (useWeb3) "https://api.web3forms.com/submit" else "https://formsubmit.co/ajax/$BUG_REPORT_EMAIL"
-      val payload = if (useWeb3) "$body&access_key=${URLEncoder.encode(WEB3FORMS_ACCESS_KEY, "UTF-8")}&subject=" + URLEncoder.encode("Pattukal bug report (v${BuildConfig.VERSION_NAME})", "UTF-8") + "&message=" + URLEncoder.encode(message, "UTF-8") else body
+      val payload = if (useWeb3) "$body&access_key=${URLEncoder.encode(WEB3FORMS_ACCESS_KEY, "UTF-8")}&subject=" + URLEncoder.encode(mailSubject, "UTF-8") + "&message=" + URLEncoder.encode(message, "UTF-8") else body
       val conn = URL(endpoint).openConnection() as HttpURLConnection
       try {
         conn.requestMethod = "POST"

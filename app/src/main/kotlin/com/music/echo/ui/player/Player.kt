@@ -2525,6 +2525,10 @@ fun BottomSheetPlayer(
             fadeOut()
       ) {
         Column {
+          echo.music.iad1tya.ui.component.SeekTenSeconds(
+            player = playerConnection.player,
+            enabled = !isListenTogetherGuest,
+          )
           if (useNewPlayerDesign) {
             Row(
               horizontalArrangement = Arrangement.Center,
