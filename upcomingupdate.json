@@ -12,7 +12,7 @@
     "Pattukal Blue app icon everywhere, with blue notification accents",
     "One global audio-quality selector (Low / Auto / High / Lossless) using the existing addon-first stream resolver; Data Saver still forces Auto/OPUS",
     "Player settings: optional 32-bit float audio output (off by default) and an Output info line showing the real format Android opened (sample rate, 16-bit or float). Output display idea credited to Auris / BitChord",
-    "Cinema Mode video stage: accepts only exact-title, exact-artist, duration-matched YouTube Music official music-video catalog entries; no generic fan-upload fallback",
+    "Cinema Mode video matching: search official music-video results first and autoplay only title/artist/duration matches carrying YouTube Music OMV metadata; unrelated uploads are not selected",
     "Watch video cinema controls: full-screen portrait and landscape layouts, synchronized seek bar, pause/play and 10-second skip controls",
     "Sliding liquid-glass navigation: swipe between tabs with one shared moving selection pill; Podcasts tab opens the existing YouTube Music Podcasts feed",
     "Cinema video upgraded: fullscreen now happens in place (no pop-up) and turns to landscape, then restores your orientation; Fit, Fill and Zoom (pinch and drag) never stretch the picture; blurred ambient background from the video; controls hide by themselves, tap toggles them, double-tap the left or right side to seek 10 seconds",
@@ -27,7 +27,8 @@
     "Removed the gesture pop-up notifications",
     "Fixed the player edit button hiding under the status bar",
     "Removed the Home snow globe",
-    "Smoother player background: the liquid glass blur no longer recomputes every frame while it rotates"
+    "Smoother player background: the liquid glass blur no longer recomputes every frame while it rotates",
+    "Improved Cinema video matching: search multiple official-video query variants and reject non-OMV or mismatched results instead of autoplaying similar-title uploads"
   ],
   "contributors": []
 }

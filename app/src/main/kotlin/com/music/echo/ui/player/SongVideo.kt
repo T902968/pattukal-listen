@@ -71,25 +71,34 @@ internal fun pickMatchingVideo(
   artists: List<String>,
   durationSec: Int,
 ): SongItem? {
-  val t = norm(title)
-  if (t.isBlank()) return null
-  val wantedArtists = artists.map { norm(it) }.filter { it.isNotBlank() && it != "unknown artist" }
+  val wantedTitle = norm(title)
+  if (wantedTitle.isBlank()) return null
+  val wantedArtists = artists.map(::norm).filter { it.isNotBlank() && it != "unknown artist" }
+
   return items
     .filterIsInstance<SongItem>()
-    .mapNotNull { v ->
-      val vt = norm(v.title)
-      if (vt.isBlank() || !(vt.contains(t) || t.contains(vt))) return@mapNotNull null
-      val lowerSong = title.lowercase()
-      val lowerVideo = v.title.lowercase()
-      if (REJECT_WORDS.any { lowerVideo.contains(it) && !lowerSong.contains(it) }) return@mapNotNull null
-      if (wantedArtists.isNotEmpty()) {
-        val haystack = vt + " " + v.artists.joinToString(" ") { norm(it.name) }
-        if (wantedArtists.none { haystack.contains(it) }) return@mapNotNull null
-      }
-      val videoDuration = v.duration
-      val diff = if (durationSec > 0 && videoDuration != null) abs(videoDuration - durationSec) else 0
-      if (diff > 30) return@mapNotNull null
-      v to (diff + if (v.isVideoSong) 0 else 15)
+    // MUSIC_VIDEO_TYPE_OMV is YouTube Music's Official Music Video classification.
+    .filter { it.musicVideoType?.endsWith("_OMV") == true }
+    .mapNotNull { video ->
+      val videoTitle = norm(video.title)
+      if (videoTitle.isBlank()) return@mapNotNull null
+      val exactTitle = videoTitle == wantedTitle
+      val titleMatch = exactTitle ||
+        videoTitle.startsWith("$wantedTitle ") ||
+        videoTitle.endsWith(" $wantedTitle") ||
+        videoTitle.contains(" $wantedTitle ") ||
+        wantedTitle.contains(" $videoTitle ")
+      if (!titleMatch) return@mapNotNull null
+
+      val videoArtists = video.artists.map { norm(it.name) }.filter(String::isNotBlank)
+      if (wantedArtists.isNotEmpty() && wantedArtists.none { wanted ->
+          videoArtists.any { actual -> actual == wanted || actual.contains(wanted) || wanted.contains(actual) }
+        }
+      ) return@mapNotNull null
+
+      val durationDiff = if (durationSec > 0 && video.duration != null) abs(video.duration - durationSec) else 20
+      if (durationDiff > 30) return@mapNotNull null
+      video to ((if (exactTitle) 0 else 8) + durationDiff)
     }
     .minByOrNull { it.second }
     ?.first
@@ -374,13 +383,23 @@ internal fun rememberCinemaVideoSession(mediaMetadata: MediaMetadata?): CinemaVi
       return@LaunchedEffect
     }
     val artists = metadata.artists.map { it.name }
-    val query = (metadata.title + " " + artists.firstOrNull().orEmpty()).trim()
-    YouTube.search(query, YouTube.SearchFilter.FILTER_VIDEO)
-      .onSuccess { result ->
-        val match = pickMatchingVideo(result.items, metadata.title, artists, metadata.duration)
-        session.lookup = if (match != null) VideoState.Found(match.id) else VideoState.NotFound
+    val baseQuery = (metadata.title + " " + artists.firstOrNull().orEmpty()).trim()
+    // Search official-video phrases first; autoplay still requires OMV metadata and track matching.
+    val queries = listOf("$baseQuery official music video", "$baseQuery official video", baseQuery).distinct()
+    val candidates = linkedMapOf<String, com.music.innertube.models.YTItem>()
+    var searchSucceeded = false
+    for (query in queries) {
+      YouTube.search(query, YouTube.SearchFilter.FILTER_VIDEO).onSuccess { page ->
+        searchSucceeded = true
+        page.items.forEach { item -> candidates.putIfAbsent(item.id, item) }
       }
-      .onFailure { session.lookup = VideoState.Failed }
+    }
+    val match = pickMatchingVideo(candidates.values.toList(), metadata.title, artists, metadata.duration)
+    session.lookup = when {
+      match != null -> VideoState.Found(match.id)
+      searchSucceeded -> VideoState.NotFound
+      else -> VideoState.Failed
+    }
   }
 
   // (Re)load the stream when the video, the chosen quality or Auto's ceiling changes.
