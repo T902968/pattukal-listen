@@ -119,6 +119,23 @@ fun PlayerSettings(
 
   val (spatialAudio, onSpatialAudioChange) =
     rememberPreference(echo.music.iad1tya.constants.SpatialAudioKey, defaultValue = false)
+  val (spatialWidth, onSpatialWidthChange) =
+    rememberPreference(echo.music.iad1tya.constants.SpatialWidthKey, defaultValue = 1.4f)
+  val (spatialRotation, onSpatialRotationChange) =
+    rememberPreference(echo.music.iad1tya.constants.SpatialRotationEnabledKey, defaultValue = false)
+  val (rotationSpeed, onRotationSpeedChange) =
+    rememberPreference(echo.music.iad1tya.constants.SpatialRotationSpeedKey, defaultValue = 0.14f)
+  val (rotationDepth, onRotationDepthChange) =
+    rememberPreference(echo.music.iad1tya.constants.SpatialRotationDepthKey, defaultValue = 0.75f)
+  val (reverbPresetName, onReverbPresetChange) =
+    rememberPreference(echo.music.iad1tya.constants.SpatialReverbPresetKey, defaultValue = "OFF")
+  val (reverbRoom, onReverbRoomChange) =
+    rememberPreference(echo.music.iad1tya.constants.SpatialReverbRoomKey, defaultValue = -1f)
+  val (reverbWet, onReverbWetChange) =
+    rememberPreference(echo.music.iad1tya.constants.SpatialReverbWetKey, defaultValue = -1f)
+  val reverbPreset =
+    echo.music.iad1tya.eq.audio.ReverbPreset.entries.firstOrNull { it.name == reverbPresetName }
+      ?: echo.music.iad1tya.eq.audio.ReverbPreset.OFF
 
   val (audioOffload, onAudioOffloadChange) =
     rememberPreference(key = AudioOffload, defaultValue = false)
@@ -832,6 +849,112 @@ fun PlayerSettings(
               onClick = { onSpatialAudioChange(!spatialAudio) }
             )
           )
+          add(
+            Material3SettingsItem(
+              icon = painterResource(R.drawable.graphic_eq),
+              title = { Text("Stereo width") },
+              description = {
+                Slider(
+                  value = spatialWidth,
+                  onValueChange = onSpatialWidthChange,
+                  valueRange = 1f..2f,
+                  enabled = spatialAudio,
+                )
+              },
+              trailingContent = { Text("${(spatialWidth * 100).roundToInt()}%") }
+            )
+          )
+          add(
+            Material3SettingsItem(
+              icon = painterResource(R.drawable.graphic_eq),
+              title = { Text("8D spatial rotation") },
+              description = { Text("Slowly circles the sound around your head. Best with headphones.") },
+              trailingContent = {
+                Switch(
+                  checked = spatialRotation,
+                  onCheckedChange = onSpatialRotationChange,
+                  thumbContent = {
+                    Icon(
+                      painter =
+                        painterResource(id = if (spatialRotation) R.drawable.check else R.drawable.close),
+                      contentDescription = null,
+                      modifier = Modifier.size(SwitchDefaults.IconSize)
+                    )
+                  }
+                )
+              },
+              onClick = { onSpatialRotationChange(!spatialRotation) }
+            )
+          )
+          add(
+            Material3SettingsItem(
+              icon = painterResource(R.drawable.graphic_eq),
+              title = { Text("Rotation speed") },
+              description = {
+                Slider(
+                  value = rotationSpeed,
+                  onValueChange = onRotationSpeedChange,
+                  valueRange = 0.04f..0.60f,
+                  enabled = spatialRotation,
+                )
+              },
+              trailingContent = { Text("${"%.2f".format(rotationSpeed)} Hz") }
+            )
+          )
+          add(
+            Material3SettingsItem(
+              icon = painterResource(R.drawable.graphic_eq),
+              title = { Text("Stereo panning depth") },
+              description = {
+                Slider(
+                  value = rotationDepth,
+                  onValueChange = onRotationDepthChange,
+                  valueRange = 0f..1f,
+                  enabled = spatialRotation,
+                )
+              },
+              trailingContent = { Text("${(rotationDepth * 100).roundToInt()}%") }
+            )
+          )
+          add(
+            Material3SettingsItem(
+              icon = painterResource(R.drawable.graphic_eq),
+              title = { Text("Spatial reverb") },
+              description = { Text("${reverbPreset.title}: ${reverbPreset.subtitle}. Tap to change.") },
+              onClick = {
+                val all = echo.music.iad1tya.eq.audio.ReverbPreset.entries
+                val next = all[(reverbPreset.ordinal + 1) % all.size]
+                onReverbPresetChange(next.name)
+                // a new preset starts from its own room size and wetness
+                onReverbRoomChange(-1f)
+                onReverbWetChange(-1f)
+              }
+            )
+          )
+          if (reverbPreset != echo.music.iad1tya.eq.audio.ReverbPreset.OFF) {
+            val room = if (reverbRoom < 0f) reverbPreset.defaultRoomSize else reverbRoom
+            val wet = if (reverbWet < 0f) reverbPreset.defaultWet else reverbWet
+            add(
+              Material3SettingsItem(
+                icon = painterResource(R.drawable.graphic_eq),
+                title = { Text("Room size") },
+                description = {
+                  Slider(value = room, onValueChange = onReverbRoomChange, valueRange = 0f..0.96f)
+                },
+                trailingContent = { Text("${(room * 100).roundToInt()}%") }
+              )
+            )
+            add(
+              Material3SettingsItem(
+                icon = painterResource(R.drawable.graphic_eq),
+                title = { Text("Reverb amount") },
+                description = {
+                  Slider(value = wet, onValueChange = onReverbWetChange, valueRange = 0f..0.75f)
+                },
+                trailingContent = { Text("${(wet * 100).roundToInt()}%") }
+              )
+            )
+          }
           add(
             Material3SettingsItem(
               isHighlighted = (highlightKey == stringResource(R.string.audio_offload)),

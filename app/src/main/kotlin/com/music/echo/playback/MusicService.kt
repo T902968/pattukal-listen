@@ -132,6 +132,8 @@ import echo.music.iad1tya.echomusic.updater.downloadmanager.EchoNotificationProv
 import echo.music.iad1tya.eq.EqualizerService
 import echo.music.iad1tya.eq.audio.AutomixDuckAudioProcessor
 import echo.music.iad1tya.eq.audio.CustomEqualizerAudioProcessor
+import echo.music.iad1tya.eq.audio.ReverbPreset
+import echo.music.iad1tya.eq.audio.SpatialReverbAudioProcessor
 import echo.music.iad1tya.eq.audio.StereoWidenerAudioProcessor
 import echo.music.iad1tya.eq.data.EQProfileRepository
 import echo.music.iad1tya.playback.AudioSinkSelector
@@ -447,6 +449,7 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
   private val playerSilenceProcessors = HashMap<Player, SilenceDetectorAudioProcessor>()
   private val playerDuckProcessors = HashMap<Player, AutomixDuckAudioProcessor>()
   private val playerStereoWideners = HashMap<Player, StereoWidenerAudioProcessor>()
+  private val playerSpatialProcessors = HashMap<Player, SpatialReverbAudioProcessor>()
 
   private val instantSilenceSkipEnabled = MutableStateFlow(false)
 
@@ -926,10 +929,32 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
           null
         }) ?: false
       }
+      .combine(
+        dataStore.data.map { it[echo.music.iad1tya.constants.SpatialWidthKey] ?: SPATIAL_AUDIO_WIDTH }
+      ) { enabled, strength -> if (enabled) strength else 1f }
       .distinctUntilChanged()
-      .collectLatest(scope) { spatialAudioEnabled ->
-        val width = if (spatialAudioEnabled) SPATIAL_AUDIO_WIDTH else 1f
+      .collectLatest(scope) { width ->
         playerStereoWideners.values.forEach { it.width = width }
+      }
+
+    // 8D rotation and spatial reverb settings, pushed to every live player's processor.
+    dataStore.data
+      .map { prefs ->
+        SpatialSettings(
+          rotation = prefs[echo.music.iad1tya.constants.SpatialRotationEnabledKey] ?: false,
+          speedHz = prefs[echo.music.iad1tya.constants.SpatialRotationSpeedKey] ?: 0.14f,
+          depth = prefs[echo.music.iad1tya.constants.SpatialRotationDepthKey] ?: 0.75f,
+          preset =
+            ReverbPreset.entries.firstOrNull {
+              it.name == prefs[echo.music.iad1tya.constants.SpatialReverbPresetKey]
+            } ?: ReverbPreset.OFF,
+          room = prefs[echo.music.iad1tya.constants.SpatialReverbRoomKey]?.takeIf { it >= 0f },
+          wet = prefs[echo.music.iad1tya.constants.SpatialReverbWetKey]?.takeIf { it >= 0f },
+        )
+      }
+      .distinctUntilChanged()
+      .collectLatest(scope) { settings ->
+        playerSpatialProcessors.values.forEach { settings.applyTo(it) }
       }
 
     dataStore.data
@@ -1274,19 +1299,35 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
     val silenceProcessor = SilenceDetectorAudioProcessor { handleLongSilenceDetected() }
 
     val stereoWidener = StereoWidenerAudioProcessor()
+    val spatialProcessor = SpatialReverbAudioProcessor()
 
     runBlocking {
       val skipSilence = dataStore.get(SkipSilenceKey, false)
       val instantSkip = dataStore.get(SkipSilenceInstantKey, false)
       silenceProcessor.instantModeEnabled = skipSilence && instantSkip
-      stereoWidener.width = if (dataStore.get(SpatialAudioKey, false)) SPATIAL_AUDIO_WIDTH else 1f
+      stereoWidener.width =
+        if (dataStore.get(SpatialAudioKey, false)) {
+          dataStore.get(echo.music.iad1tya.constants.SpatialWidthKey, SPATIAL_AUDIO_WIDTH)
+        } else 1f
+      SpatialSettings(
+          rotation = dataStore.get(echo.music.iad1tya.constants.SpatialRotationEnabledKey, false),
+          speedHz = dataStore.get(echo.music.iad1tya.constants.SpatialRotationSpeedKey, 0.14f),
+          depth = dataStore.get(echo.music.iad1tya.constants.SpatialRotationDepthKey, 0.75f),
+          preset =
+            ReverbPreset.entries.firstOrNull {
+              it.name == dataStore.get(echo.music.iad1tya.constants.SpatialReverbPresetKey, "OFF")
+            } ?: ReverbPreset.OFF,
+          room = dataStore[echo.music.iad1tya.constants.SpatialReverbRoomKey]?.takeIf { it >= 0f },
+          wet = dataStore[echo.music.iad1tya.constants.SpatialReverbWetKey]?.takeIf { it >= 0f },
+        )
+        .applyTo(spatialProcessor)
     }
 
     val player =
       ExoPlayer.Builder(this)
         .setMediaSourceFactory(createMediaSourceFactory())
         .setRenderersFactory(
-          createRenderersFactory(eqProcessor, silenceProcessor, duckProcessor, stereoWidener)
+          createRenderersFactory(eqProcessor, silenceProcessor, duckProcessor, stereoWidener, spatialProcessor)
         )
         .setLoadControl(
           DefaultLoadControl.Builder()
@@ -1317,6 +1358,7 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
     playerDuckProcessors[player] = duckProcessor
     stereoWidener.vocalRemoval = dataStore.get(echo.music.iad1tya.constants.KaraokeModeKey, false)
     playerStereoWideners[player] = stereoWidener
+    playerSpatialProcessors[player] = spatialProcessor
 
     player.apply {
       runBlocking {
@@ -3665,6 +3707,7 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
     silenceProcessor: SilenceDetectorAudioProcessor,
     duckProcessor: AutomixDuckAudioProcessor,
     stereoWidener: StereoWidenerAudioProcessor,
+    spatialProcessor: SpatialReverbAudioProcessor,
   ) =
     object : DefaultRenderersFactory(this) {
       override fun buildAudioSink(
@@ -3686,6 +3729,7 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
                 duckProcessor,
                 silenceProcessor,
                 stereoWidener,
+                spatialProcessor,
                 echo.music.iad1tya.playback.audio.AudioLevelTapProcessor(),
               ),
               SilenceSkippingAudioProcessor(2_000_000, 20_000, 256),
@@ -3905,6 +3949,7 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
     player.removeListener(sleepTimer)
     playerSilenceProcessors.remove(player)
     playerStereoWideners.remove(player)
+    playerSpatialProcessors.remove(player)
 
     player.release()
     discordUpdateJob?.cancel()
@@ -4574,6 +4619,7 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
     playerDuckProcessors.remove(pb.player)
     playerSilenceProcessors.remove(pb.player)
     playerStereoWideners.remove(pb.player)
+    playerSpatialProcessors.remove(pb.player)
     try {
       pb.player.removeListener(secondaryPlayerListener)
       pb.player.stop()
@@ -4907,6 +4953,7 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
     }
     fadingPlayer?.let { playerDuckProcessors.remove(it) }
     fadingPlayer?.let { playerStereoWideners.remove(it) }
+    fadingPlayer?.let { playerSpatialProcessors.remove(it) }
     fadingPlayer?.stop()
     fadingPlayer?.clearMediaItems()
     fadingPlayer?.release()
@@ -5123,5 +5170,25 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
 
       updateListenBrainz(title, artistNames, releaseName, durationMs, isFinished = false)
     }
+  }
+}
+
+/** The Spatial Audio settings that feed [SpatialReverbAudioProcessor]; null room / wet mean "use the preset's". */
+private data class SpatialSettings(
+  val rotation: Boolean,
+  val speedHz: Float,
+  val depth: Float,
+  val preset: ReverbPreset,
+  val room: Float?,
+  val wet: Float?,
+) {
+  fun applyTo(p: SpatialReverbAudioProcessor) {
+    p.spatial8dEnabled = rotation
+    p.spatial8dSpeedHz = speedHz
+    p.spatial8dDepth = depth
+    p.reverbPreset = preset
+    p.reverbRoomSize = room ?: preset.defaultRoomSize
+    p.reverbWet = wet ?: preset.defaultWet
+    p.reverbDamping = preset.damping
   }
 }

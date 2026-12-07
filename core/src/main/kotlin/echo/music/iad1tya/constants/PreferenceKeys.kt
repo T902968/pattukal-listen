@@ -826,6 +826,14 @@ val SuggestionRegionSlugToName =
     "il" to "Israel"
   )
 
+// Pattukal Spatial Audio. SpatialAudioKey (above) is the stereo-width switch; these add the rest.
+val SpatialWidthKey = floatPreferencesKey("spatial_width")                 // 1.0..2.0, default 1.4
+val SpatialRotationEnabledKey = booleanPreferencesKey("spatial_rotation_enabled")
+val SpatialRotationSpeedKey = floatPreferencesKey("spatial_rotation_speed") // Hz, 0.04..0.60
+val SpatialRotationDepthKey = floatPreferencesKey("spatial_rotation_depth") // stereo panning amount 0..1
+val SpatialReverbPresetKey = stringPreferencesKey("spatial_reverb_preset")  // ReverbPreset name
+val SpatialReverbRoomKey = floatPreferencesKey("spatial_reverb_room")
+val SpatialReverbWetKey = floatPreferencesKey("spatial_reverb_wet")
 val SpatialAudioEnabledKey = booleanPreferencesKey("spatial_audio_enabled")
 val SpatialAudioStrengthKey = floatPreferencesKey("spatial_audio_strength")
 val CrossfeedEnabledKey = booleanPreferencesKey("crossfeed_enabled")
