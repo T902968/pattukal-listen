@@ -1443,10 +1443,17 @@ fun BottomSheetPlayer(
                     Modifier.fillMaxSize()
                       .graphicsLayer { alpha = backgroundAlphaProvider() }
                       .graphicsLayer {
-                        scaleX = 1.7f
-                        scaleY = 1.7f
+                        // A rotating full-size layer needs ~2.3x to cover a tall screen at 45 degrees; 1.7x left the
+                        // transparent corners and blur-faded edges visible as glitching edges.
+                        scaleX = 2.5f
+                        scaleY = 2.5f
                       }
                 ) {
+                  // Solid base so no layer edge can ever show the window background through.
+                  Box(
+                    Modifier.fillMaxSize()
+                      .background((gradientColors.firstOrNull() ?: Color.Black).copy(alpha = 1f))
+                  )
                   val matrix = remember {
                     val m = ColorMatrix()
                     m.setToSaturation(1.8f)
@@ -1469,7 +1476,7 @@ fun BottomSheetPlayer(
                         .graphicsLayer {
                           rotationZ = anchorRotation
                         }
-                        .blur(if (playerBackground == PlayerBackgroundStyle.LIQUID_GLASS) 18.dp else 36.dp)
+                        .blur(if (playerBackground == PlayerBackgroundStyle.LIQUID_GLASS) 18.dp else 36.dp, androidx.compose.ui.draw.BlurredEdgeTreatment.Unbounded)
                   )
 
                   AsyncImage(
@@ -1489,7 +1496,7 @@ fun BottomSheetPlayer(
                           rotationZ = fastRotation
                           alpha = 0.6f
                         }
-                        .blur(if (playerBackground == PlayerBackgroundStyle.LIQUID_GLASS) 22.dp else 44.dp)
+                        .blur(if (playerBackground == PlayerBackgroundStyle.LIQUID_GLASS) 22.dp else 44.dp, androidx.compose.ui.draw.BlurredEdgeTreatment.Unbounded)
                   )
 
                   AsyncImage(
@@ -1509,7 +1516,7 @@ fun BottomSheetPlayer(
                           rotationZ = slowRotation
                           alpha = 0.5f
                         }
-                        .blur(if (playerBackground == PlayerBackgroundStyle.LIQUID_GLASS) 22.dp else 44.dp)
+                        .blur(if (playerBackground == PlayerBackgroundStyle.LIQUID_GLASS) 22.dp else 44.dp, androidx.compose.ui.draw.BlurredEdgeTreatment.Unbounded)
                   )
 
                   // Album-art-driven ambient reflections: neutral highlights only.
