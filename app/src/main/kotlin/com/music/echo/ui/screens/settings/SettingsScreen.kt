@@ -70,6 +70,7 @@ fun SettingsScreen(
   val accountText = stringResource(R.string.account)
   val appearanceText = stringResource(R.string.appearance)
   val playerText = stringResource(R.string.player_and_audio)
+  val playerAudioNew = echo.music.iad1tya.ui.component.rememberNewFeature(echo.music.iad1tya.ui.component.NewFeatures.PLAYER_AUDIO)
   val listenTogetherText = stringResource(R.string.listen_together)
   val contentText = stringResource(R.string.content)
   val aiLyricsText = stringResource(R.string.ai_lyrics_translation)
@@ -256,6 +257,7 @@ fun SettingsScreen(
             icon = painterResource(R.drawable.play),
             title = { Text(playerText) },
             description = { Text(playerDesc) },
+            showBadge = playerAudioNew.isNew,
             onClick = { navController.navigate("settings/player") }
           )
         )

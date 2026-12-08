@@ -89,6 +89,9 @@ import androidx.compose.material3.ProvideTextStyle
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import echo.music.iad1tya.ui.component.seekBy
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -2525,10 +2528,12 @@ fun BottomSheetPlayer(
             fadeOut()
       ) {
         Column {
-          echo.music.iad1tya.ui.component.SeekTenSeconds(
-            player = playerConnection.player,
-            enabled = !isListenTogetherGuest,
-          )
+          if (!useNewPlayerDesign) {
+            echo.music.iad1tya.ui.component.SeekTenSeconds(
+              player = playerConnection.player,
+              enabled = !isListenTogetherGuest,
+            )
+          }
           if (useNewPlayerDesign) {
             Row(
               horizontalArrangement = Arrangement.Center,
@@ -2565,6 +2570,26 @@ fun BottomSheetPlayer(
                 )
 
               GlassIconButton(
+                onClick = { playerConnection.player.seekBy(-10000L) },
+                enabled = !isListenTogetherGuest,
+                shape = CircleShape,
+                colors =
+                  IconButtonDefaults.filledIconButtonColors(
+                    containerColor =
+                      if (playerBackground == PlayerBackgroundStyle.LIQUID_GLASS)
+                        Color.White.copy(alpha = 0.16f)
+                      else sideButtonContainerColor,
+                    contentColor =
+                      if (playerBackground == PlayerBackgroundStyle.LIQUID_GLASS)
+                        Color.White.copy(alpha = 0.96f)
+                      else sideButtonContentColor,
+                  ),
+                modifier = Modifier.size(38.dp).semantics { contentDescription = "Back 10 seconds" }
+              ) {
+                Text(text = "-10", fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+              }
+              Spacer(modifier = Modifier.width(6.dp))
+              GlassIconButton(
                 onClick = playerConnection::seekToPrevious,
                 enabled = canSkipPrevious && !isListenTogetherGuest,
                 shape = CircleShape,
@@ -2581,7 +2606,7 @@ fun BottomSheetPlayer(
                       else sideButtonContentColor,
                   ),
                 modifier =
-                  Modifier.size(68.dp)
+                  Modifier.size(58.dp)
                     .graphicsLayer {
                       scaleX = backButtonScale
                       scaleY = backButtonScale
@@ -2595,7 +2620,7 @@ fun BottomSheetPlayer(
                 )
               }
 
-              Spacer(modifier = Modifier.width(24.dp))
+              Spacer(modifier = Modifier.width(10.dp))
 
               val cookieIndent by
                 animateFloatAsState(
@@ -2706,7 +2731,7 @@ fun BottomSheetPlayer(
                 }
               }
 
-              Spacer(modifier = Modifier.width(24.dp))
+              Spacer(modifier = Modifier.width(10.dp))
 
               GlassIconButton(
                 onClick = playerConnection::seekToNext,
@@ -2725,7 +2750,7 @@ fun BottomSheetPlayer(
                       else sideButtonContentColor,
                   ),
                 modifier =
-                  Modifier.size(68.dp)
+                  Modifier.size(58.dp)
                     .graphicsLayer {
                       scaleX = nextButtonScale
                       scaleY = nextButtonScale
@@ -2737,6 +2762,26 @@ fun BottomSheetPlayer(
                   contentDescription = null,
                   modifier = Modifier.size(32.dp)
                 )
+              }
+              Spacer(modifier = Modifier.width(6.dp))
+              GlassIconButton(
+                onClick = { playerConnection.player.seekBy(10000L) },
+                enabled = !isListenTogetherGuest,
+                shape = CircleShape,
+                colors =
+                  IconButtonDefaults.filledIconButtonColors(
+                    containerColor =
+                      if (playerBackground == PlayerBackgroundStyle.LIQUID_GLASS)
+                        Color.White.copy(alpha = 0.16f)
+                      else sideButtonContainerColor,
+                    contentColor =
+                      if (playerBackground == PlayerBackgroundStyle.LIQUID_GLASS)
+                        Color.White.copy(alpha = 0.96f)
+                      else sideButtonContentColor,
+                  ),
+                modifier = Modifier.size(38.dp).semantics { contentDescription = "Forward 10 seconds" }
+              ) {
+                Text(text = "+10", fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1)
               }
             }
             if (showAmbienceButton) {

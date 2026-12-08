@@ -132,6 +132,7 @@ import echo.music.iad1tya.echomusic.updater.downloadmanager.EchoNotificationProv
 import echo.music.iad1tya.eq.EqualizerService
 import echo.music.iad1tya.eq.audio.AutomixDuckAudioProcessor
 import echo.music.iad1tya.eq.audio.CustomEqualizerAudioProcessor
+import echo.music.iad1tya.eq.audio.MonoAudioProcessor
 import echo.music.iad1tya.eq.audio.ReverbPreset
 import echo.music.iad1tya.eq.audio.SpatialReverbAudioProcessor
 import echo.music.iad1tya.eq.audio.StereoWidenerAudioProcessor
@@ -450,6 +451,7 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
   private val playerDuckProcessors = HashMap<Player, AutomixDuckAudioProcessor>()
   private val playerStereoWideners = HashMap<Player, StereoWidenerAudioProcessor>()
   private val playerSpatialProcessors = HashMap<Player, SpatialReverbAudioProcessor>()
+  private val playerMonoProcessors = HashMap<Player, MonoAudioProcessor>()
 
   private val instantSilenceSkipEnabled = MutableStateFlow(false)
 
@@ -937,6 +939,11 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
         playerStereoWideners.values.forEach { it.width = width }
       }
 
+    dataStore.data
+      .map { it[echo.music.iad1tya.constants.MonoAudioKey] ?: false }
+      .distinctUntilChanged()
+      .collectLatest(scope) { mono -> playerMonoProcessors.values.forEach { it.enabled = mono } }
+
     // 8D rotation and spatial reverb settings, pushed to every live player's processor.
     dataStore.data
       .map { prefs ->
@@ -1300,6 +1307,7 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
 
     val stereoWidener = StereoWidenerAudioProcessor()
     val spatialProcessor = SpatialReverbAudioProcessor()
+    val monoProcessor = MonoAudioProcessor()
 
     runBlocking {
       val skipSilence = dataStore.get(SkipSilenceKey, false)
@@ -1321,13 +1329,14 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
           wet = dataStore[echo.music.iad1tya.constants.SpatialReverbWetKey]?.takeIf { it >= 0f },
         )
         .applyTo(spatialProcessor)
+      monoProcessor.enabled = dataStore.get(echo.music.iad1tya.constants.MonoAudioKey, false)
     }
 
     val player =
       ExoPlayer.Builder(this)
         .setMediaSourceFactory(createMediaSourceFactory())
         .setRenderersFactory(
-          createRenderersFactory(eqProcessor, silenceProcessor, duckProcessor, stereoWidener, spatialProcessor)
+          createRenderersFactory(eqProcessor, silenceProcessor, duckProcessor, stereoWidener, spatialProcessor, monoProcessor)
         )
         .setLoadControl(
           DefaultLoadControl.Builder()
@@ -1359,6 +1368,7 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
     stereoWidener.vocalRemoval = dataStore.get(echo.music.iad1tya.constants.KaraokeModeKey, false)
     playerStereoWideners[player] = stereoWidener
     playerSpatialProcessors[player] = spatialProcessor
+    playerMonoProcessors[player] = monoProcessor
 
     player.apply {
       runBlocking {
@@ -3708,6 +3718,7 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
     duckProcessor: AutomixDuckAudioProcessor,
     stereoWidener: StereoWidenerAudioProcessor,
     spatialProcessor: SpatialReverbAudioProcessor,
+    monoProcessor: MonoAudioProcessor,
   ) =
     object : DefaultRenderersFactory(this) {
       override fun buildAudioSink(
@@ -3730,6 +3741,7 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
                 silenceProcessor,
                 stereoWidener,
                 spatialProcessor,
+                monoProcessor,
                 echo.music.iad1tya.playback.audio.AudioLevelTapProcessor(),
               ),
               SilenceSkippingAudioProcessor(2_000_000, 20_000, 256),
@@ -3950,6 +3962,7 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
     playerSilenceProcessors.remove(player)
     playerStereoWideners.remove(player)
     playerSpatialProcessors.remove(player)
+    playerMonoProcessors.remove(player)
 
     player.release()
     discordUpdateJob?.cancel()
@@ -4620,6 +4633,7 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
     playerSilenceProcessors.remove(pb.player)
     playerStereoWideners.remove(pb.player)
     playerSpatialProcessors.remove(pb.player)
+    playerMonoProcessors.remove(pb.player)
     try {
       pb.player.removeListener(secondaryPlayerListener)
       pb.player.stop()
@@ -4954,6 +4968,7 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
     fadingPlayer?.let { playerDuckProcessors.remove(it) }
     fadingPlayer?.let { playerStereoWideners.remove(it) }
     fadingPlayer?.let { playerSpatialProcessors.remove(it) }
+    fadingPlayer?.let { playerMonoProcessors.remove(it) }
     fadingPlayer?.stop()
     fadingPlayer?.clearMediaItems()
     fadingPlayer?.release()

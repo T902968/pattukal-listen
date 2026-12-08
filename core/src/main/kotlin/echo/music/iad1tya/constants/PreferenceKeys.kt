@@ -97,6 +97,9 @@ val AppRatingKey = intPreferencesKey("appRating")
 
 /** Set once the rating prompt has been answered or closed, so it never repeats. */
 val RatePromptDoneKey = booleanPreferencesKey("ratePromptDone")
+
+/** "stars|feedback" of a rating that is saved locally but whose email could not be sent yet; retried later. */
+val RatePendingSendKey = stringPreferencesKey("ratePendingSend")
 val ContentLanguageKey = stringPreferencesKey("contentLanguage")
 val ContentCountryKey = stringPreferencesKey("contentCountry")
 val SuggestionRegionKey = stringPreferencesKey("suggestionRegion")
@@ -827,6 +830,9 @@ val SuggestionRegionSlugToName =
   )
 
 // Pattukal Spatial Audio. SpatialAudioKey (above) is the stereo-width switch; these add the rest.
+/** Comma-separated ids of "new feature" red dots the user has already opened (see NewFeatures). */
+val SeenNewFeaturesKey = stringPreferencesKey("seen_new_features")
+val MonoAudioKey = booleanPreferencesKey("mono_audio")                       // L+R downmix to both ears
 val SpatialWidthKey = floatPreferencesKey("spatial_width")                 // 1.0..2.0, default 1.4
 val SpatialRotationEnabledKey = booleanPreferencesKey("spatial_rotation_enabled")
 val SpatialRotationSpeedKey = floatPreferencesKey("spatial_rotation_speed") // Hz, 0.04..0.60

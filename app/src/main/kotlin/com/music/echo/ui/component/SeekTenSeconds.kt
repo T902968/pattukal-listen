@@ -28,7 +28,7 @@ fun SeekTenSeconds(player: Player, enabled: Boolean = true, modifier: Modifier =
   }
 }
 
-private fun Player.seekBy(deltaMs: Long) {
+fun Player.seekBy(deltaMs: Long) {
   val duration = duration.takeIf { it != C.TIME_UNSET && it > 0 }
   val target = (currentPosition + deltaMs).coerceAtLeast(0L)
   seekTo(if (duration != null) target.coerceAtMost(duration) else target)

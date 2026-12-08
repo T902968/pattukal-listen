@@ -713,6 +713,10 @@ fun HomeScreen(
     val playerConnection = LocalPlayerConnection.current ?: return
     val haptic = LocalHapticFeedback.current
 
+    // The Podcasts tab shows only the podcast shelves of the Podcasts chip: no music cube, language
+    // songs, quick picks or other music sections.
+    val podcastsOnly = initialChipTitle.equals("Podcasts", ignoreCase = true)
+
     val isPlaying by playerConnection.isEffectivelyPlaying.collectAsState()
     val mediaMetadata by playerConnection.mediaMetadata.collectAsState()
 
@@ -1063,7 +1067,7 @@ fun HomeScreen(
         )
     }
 
-    val homeSections =
+    val allHomeSections =
         remember(
             randomizeHomeOrder,
             randomSeed,
@@ -1215,6 +1219,12 @@ fun HomeScreen(
             }
         }
 
+    val homeSections =
+        remember(allHomeSections, podcastsOnly) {
+            if (podcastsOnly) allHomeSections.filterIsInstance<HomeSection.HomePageSection>()
+            else allHomeSections
+        }
+
     LaunchedEffect(quickPicks) {
         quickPicksLazyGridState.scrollToItem(0)
     }
@@ -1340,6 +1350,7 @@ fun HomeScreen(
                         )
                     }
 
+                    if (!podcastsOnly) {
                     item(key = "home_music_cube") {
                         androidx.compose.runtime.key(refreshCount, selectedChip?.title) {
                             echo.music.iad1tya.ui.immersive.HomeMusicCube(
@@ -1378,6 +1389,7 @@ fun HomeScreen(
                             refreshKey = refreshCount,
                             mood = selectedChip?.title
                         )
+                    }
                     }
 
                     homeSections.forEach { section ->

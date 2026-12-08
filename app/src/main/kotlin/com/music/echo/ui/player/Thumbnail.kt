@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -411,7 +412,13 @@ fun Thumbnail(
           )
           if (!hidePlayerThumbnail) {
             Spacer(Modifier.height(6.dp))
-            echo.music.iad1tya.ui.immersive.CinemaEntryPill(color = textBackgroundColor)
+            Row(
+              horizontalArrangement = Arrangement.spacedBy(10.dp),
+              verticalAlignment = Alignment.CenterVertically,
+            ) {
+              echo.music.iad1tya.ui.immersive.CinemaEntryPill(color = textBackgroundColor)
+              echo.music.iad1tya.ui.component.AudioQuickButton(color = textBackgroundColor)
+            }
           }
         }
 
