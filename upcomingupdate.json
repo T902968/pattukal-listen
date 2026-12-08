@@ -18,7 +18,16 @@
     "Cinema video upgraded: fullscreen now happens in place (no pop-up) and turns to landscape, then restores your orientation; Fit, Fill and Zoom (pinch and drag) never stretch the picture; blurred ambient background from the video; controls hide by themselves, tap toggles them, double-tap the left or right side to seek 10 seconds",
     "Video quality: Auto picks the best stable height for your connection and device and steps down if it stalls; the manual list shows only the resolutions the video really offers",
     "Share your Pattukal Wrapped as a picture card built from your real listening stats",
-    "Nature theme and liquid glass player background are the new defaults; glass bubble on the navigation bar; frosted glass on Settings panels, menus and the top bar"
+    "Nature theme and liquid glass player background are the new defaults; glass bubble on the navigation bar; frosted glass on Settings panels, menus and the top bar",
+    "Spatial Audio is now its own section in Settings: stereo width, 8D rotation (speed and depth) and reverb presets with room size and amount",
+    "Mono audio: a real downmix of the stereo signal, handy with one earbud or a single speaker",
+    "Audio quick-adjust: a new Audio button next to Cinema mode on the player opens width, 8D and reverb controls that apply live without restarting the song",
+    "Liquid glass -10 / +10 second seek buttons beside Previous and Next on the player",
+    "Cinema mode now plays the video for songs that have one available",
+    "Rate Pattukal: a star-rating step after choosing your language, with optional feedback sent to us",
+    "App updates keep downloading in the background with a notification showing progress, even if you press Back",
+    "Podcasts tab now shows podcasts only. More podcast features are on the way: podcast playlists are in the works and coming in the next update",
+    "More liquid glass polish, with refined finishing, transparency and blur"
   ],
   "bug_fixes": [
     "Fixed the Settings Back button so you can leave Settings without the cross",
@@ -28,7 +37,11 @@
     "Fixed the player edit button hiding under the status bar",
     "Removed the Home snow globe",
     "Smoother player background: the liquid glass blur no longer recomputes every frame while it rotates",
-    "Improved Cinema video matching: search multiple official-video query variants and reject non-OMV or mismatched results instead of autoplaying similar-title uploads"
+    "Improved Cinema video matching: search multiple official-video query variants and reject non-OMV or mismatched results instead of autoplaying similar-title uploads",
+    "Fixed a crash when scrolling language songs back to the top",
+    "Fixed system Back and the back gesture inside Settings",
+    "Fixed the glitching edges of the liquid glass player background",
+    "Smoother, more stable playback and UI with less lag, plus many crash fixes"
   ],
   "contributors": []
 }
