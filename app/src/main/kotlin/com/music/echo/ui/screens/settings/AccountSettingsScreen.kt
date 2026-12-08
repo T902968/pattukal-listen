@@ -397,14 +397,14 @@ fun AccountSettingsScreen(
               icon = painterResource(R.drawable.discord),
               title = { Text(stringResource(R.string.discord)) },
               description = { Text(stringResource(R.string.discord_integration_desc)) },
-              onClick = { navController.navigate("settings/discord") }
+              onClick = { navController.navigate("settings/discord") { launchSingleTop = true } }
             ),
             Material3SettingsItem(
               isHighlighted = (highlightKey == stringResource(R.string.lastfm_integration)),
               icon = painterResource(R.drawable.ic_lastfm),
               title = { Text(stringResource(R.string.lastfm_integration)) },
               description = { Text(stringResource(R.string.lastfm_integration_desc)) },
-              onClick = { navController.navigate("settings/lastfm") }
+              onClick = { navController.navigate("settings/lastfm") { launchSingleTop = true } }
             )
           )
       )

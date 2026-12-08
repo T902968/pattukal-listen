@@ -378,7 +378,7 @@ fun DiscordSettings(
               text = { Text(stringResource(R.string.experiment_settings)) },
               onClick = {
                 threeDotMenuExpanded = false
-                navController.navigate("settings/discord/experimental")
+                navController.navigate("settings/discord/experimental") { launchSingleTop = true }
               },
               leadingIcon = {
                 Icon(

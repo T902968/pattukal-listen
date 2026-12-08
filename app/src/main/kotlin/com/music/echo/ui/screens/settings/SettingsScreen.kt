@@ -114,10 +114,10 @@ fun SettingsScreen(
       color = MaterialTheme.colorScheme.onBackground,
       modifier = Modifier
         .padding(start = 8.dp, top = 24.dp, bottom = 16.dp)
-        .androidx_clickableNoRipple { devTaps++; if (devTaps >= 7) { devTaps = 0; if (devUnlocked) navController.navigate("settings/developer") else devDialog = true } }
+        .androidx_clickableNoRipple { devTaps++; if (devTaps >= 7) { devTaps = 0; if (devUnlocked) navController.navigate("settings/developer") { launchSingleTop = true } else devDialog = true } }
     )
     if (devDialog) {
-      echo.music.iad1tya.devmode.DeveloperUnlockDialog(onDismiss = { devDialog = false }, onUnlocked = { setDevUnlocked(true); devDialog = false; navController.navigate("settings/developer") })
+      echo.music.iad1tya.devmode.DeveloperUnlockDialog(onDismiss = { devDialog = false }, onUnlocked = { setDevUnlocked(true); devDialog = false; navController.navigate("settings/developer") { launchSingleTop = true } })
     }
 
     TextField(
@@ -158,7 +158,7 @@ fun SettingsScreen(
             icon = painterResource(R.drawable.account),
             title = { Text(accountText) },
             description = { Text(accountDesc) },
-            onClick = { navController.navigate("settings/account") }
+            onClick = { navController.navigate("settings/account") { launchSingleTop = true } }
           )
         )
       }
@@ -182,7 +182,7 @@ fun SettingsScreen(
             },
             title = { Text(aiLyricsText) },
             description = { Text(aiLyricsDesc) },
-            onClick = { navController.navigate("settings/ai") }
+            onClick = { navController.navigate("settings/ai") { launchSingleTop = true } }
           )
         )
       }
@@ -205,7 +205,7 @@ fun SettingsScreen(
             iconShape = androidx.compose.foundation.shape.CircleShape,
             title = { Text("AI Companion") },
             description = { Text("Your music. Your vibes. Now with a little friend.") },
-            onClick = { navController.navigate("settings/ai_companion") }
+            onClick = { navController.navigate("settings/ai_companion") { launchSingleTop = true } }
           )
         )
       }
@@ -220,7 +220,7 @@ fun SettingsScreen(
             icon = painterResource(R.drawable.palette),
             title = { Text(appearanceText) },
             description = { Text(appearanceDesc) },
-            onClick = { navController.navigate("settings/appearance") }
+            onClick = { navController.navigate("settings/appearance") { launchSingleTop = true } }
           )
         )
       }
@@ -232,7 +232,7 @@ fun SettingsScreen(
             description = {
               Text(stringResource(echo.music.iad1tya.R.string.listening_summary_desc))
             },
-            onClick = { navController.navigate("settings/listening_summary") }
+            onClick = { navController.navigate("settings/listening_summary") { launchSingleTop = true } }
           )
         )
       }
@@ -243,7 +243,7 @@ fun SettingsScreen(
             icon = painterResource(R.drawable.info),
             title = { Text("Pattukal Extensions 🔌") },
             description = { Text("Manage optional music sources") },
-            onClick = { navController.navigate("settings/extensions") }
+            onClick = { navController.navigate("settings/extensions") { launchSingleTop = true } }
           )
         )
       }
@@ -258,7 +258,7 @@ fun SettingsScreen(
             title = { Text(playerText) },
             description = { Text(playerDesc) },
             showBadge = playerAudioNew.isNew,
-            onClick = { navController.navigate("settings/player") }
+            onClick = { navController.navigate("settings/player") { launchSingleTop = true } }
           )
         )
       }
@@ -286,7 +286,7 @@ fun SettingsScreen(
             icon = painterResource(R.drawable.language),
             title = { Text(contentText) },
             description = { Text(contentDesc) },
-            onClick = { navController.navigate("settings/content") }
+            onClick = { navController.navigate("settings/content") { launchSingleTop = true } }
           )
         )
       }
@@ -301,7 +301,7 @@ fun SettingsScreen(
             icon = painterResource(R.drawable.security),
             title = { Text(privacyText) },
             description = { Text(privacyDesc) },
-            onClick = { navController.navigate("settings/privacy") }
+            onClick = { navController.navigate("settings/privacy") { launchSingleTop = true } }
           )
         )
       }
@@ -311,7 +311,7 @@ fun SettingsScreen(
             icon = painterResource(R.drawable.sparks),
             title = { Text("Gesture Music") },
             description = { Text("Double tap and hold, then draw or write to control music") },
-            onClick = { navController.navigate("settings/gesture_music") }
+            onClick = { navController.navigate("settings/gesture_music") { launchSingleTop = true } }
           )
         )
       }
@@ -331,7 +331,7 @@ fun SettingsScreen(
             icon = painterResource(R.drawable.sparks),
             title = { Text("Overlay effects") },
             description = { Text("Snow, fire sparks, falling leaves, spin and water drops over the app") },
-            onClick = { navController.navigate("settings/overlay") }
+            onClick = { navController.navigate("settings/overlay") { launchSingleTop = true } }
           )
         )
       }
@@ -341,7 +341,7 @@ fun SettingsScreen(
             icon = painterResource(R.drawable.sparks),
             title = { Text("Winter theme") },
             description = { Text("Winter theme, aurora, snow globe, water fill") },
-            onClick = { navController.navigate("settings/winter") }
+            onClick = { navController.navigate("settings/winter") { launchSingleTop = true } }
           )
         )
       }
@@ -351,7 +351,7 @@ fun SettingsScreen(
             icon = painterResource(R.drawable.sparks),
             title = { Text("Developer mode") },
             description = { Text("Manage Songs home content") },
-            onClick = { navController.navigate("settings/developer") }
+            onClick = { navController.navigate("settings/developer") { launchSingleTop = true } }
           )
         )
       }
@@ -361,7 +361,7 @@ fun SettingsScreen(
             icon = painterResource(R.drawable.sparks),
             title = { Text("Performance") },
             description = { Text("Low-end mode, battery saver and lag fixes") },
-            onClick = { navController.navigate("settings/performance") }
+            onClick = { navController.navigate("settings/performance") { launchSingleTop = true } }
           )
         )
       }
@@ -375,7 +375,7 @@ fun SettingsScreen(
             icon = painterResource(R.drawable.storage),
             title = { Text(storageText) },
             description = { Text(storageDesc) },
-            onClick = { navController.navigate("settings/storage") }
+            onClick = { navController.navigate("settings/storage") { launchSingleTop = true } }
           )
         )
       }
@@ -390,7 +390,7 @@ fun SettingsScreen(
             icon = painterResource(R.drawable.restore),
             title = { Text(backupText) },
             description = { Text(backupDesc) },
-            onClick = { navController.navigate("settings/backup_restore") }
+            onClick = { navController.navigate("settings/backup_restore") { launchSingleTop = true } }
           )
         )
       }
@@ -417,7 +417,7 @@ fun SettingsScreen(
               } else {
                 { Text(systemUpdateDesc) }
               },
-            onClick = { navController.navigate("settings/update") }
+            onClick = { navController.navigate("settings/update") { launchSingleTop = true } }
           )
         )
       }
@@ -463,7 +463,7 @@ fun SettingsScreen(
             icon = painterResource(R.drawable.info),
             title = { Text(aboutText) },
             description = { Text(aboutDesc) },
-            onClick = { navController.navigate("settings/about") }
+            onClick = { navController.navigate("settings/about") { launchSingleTop = true } }
           )
         )
       }

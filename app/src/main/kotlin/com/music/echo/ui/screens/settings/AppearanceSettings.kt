@@ -975,7 +975,7 @@ fun AppearanceSettings(
               icon = painterResource(R.drawable.grid_view),
               title = { Text("App Icon") },
               description = { Text("Choose your launcher icon") },
-              onClick = { navController.navigate("settings/appearance/app_icon") }
+              onClick = { navController.navigate("settings/appearance/app_icon") { launchSingleTop = true } }
             )
           )
           add(
@@ -983,7 +983,7 @@ fun AppearanceSettings(
               icon = painterResource(R.drawable.graphic_eq),
               title = { Text("Immersive") },
               description = { Text("Cinema mode, Liquid Sound, Beat City, Music Cube") },
-              onClick = { navController.navigate("settings/appearance/immersive") }
+              onClick = { navController.navigate("settings/appearance/immersive") { launchSingleTop = true } }
             )
           )
           add(
@@ -1010,7 +1010,7 @@ fun AppearanceSettings(
                   }
                 Text(fontLabel)
               },
-              onClick = { navController.navigate("settings/appearance/font") }
+              onClick = { navController.navigate("settings/appearance/font") { launchSingleTop = true } }
             )
           )
 
@@ -1020,7 +1020,7 @@ fun AppearanceSettings(
               icon = painterResource(R.drawable.palette),
               title = { Text(stringResource(R.string.theme)) },
               description = { Text(stringResource(R.string.theme_desc)) },
-              onClick = { navController.navigate("settings/appearance/theme") }
+              onClick = { navController.navigate("settings/appearance/theme") { launchSingleTop = true } }
             )
           )
 
@@ -1029,7 +1029,7 @@ fun AppearanceSettings(
               icon = painterResource(R.drawable.sparks),
               title = { Text("Winter mode") },
               description = { Text("Winter theme, aurora, snow and water fill") },
-              onClick = { navController.navigate("settings/winter") }
+              onClick = { navController.navigate("settings/winter") { launchSingleTop = true } }
             )
           )
 
@@ -1038,7 +1038,7 @@ fun AppearanceSettings(
               icon = painterResource(R.drawable.water_drop),
               title = { Text(stringResource(R.string.liquid_glass)) },
               description = { Text(stringResource(R.string.liquid_glass_settings)) },
-              onClick = { navController.navigate("settings/appearance/liquidglass") }
+              onClick = { navController.navigate("settings/appearance/liquidglass") { launchSingleTop = true } }
             )
           )
           add(
@@ -1830,7 +1830,7 @@ fun AppearanceSettings(
             icon = painterResource(R.drawable.vibration),
             title = { Text(stringResource(R.string.haptics)) },
             description = { Text(stringResource(R.string.haptics_desc)) },
-            onClick = { navController.navigate("settings/appearance/haptics") }
+            onClick = { navController.navigate("settings/appearance/haptics") { launchSingleTop = true } }
           ),
 
 

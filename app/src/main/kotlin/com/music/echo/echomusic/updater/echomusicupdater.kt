@@ -39,6 +39,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -144,13 +145,15 @@ fun UpdateScreen(navController: NavHostController) {
 
   LaunchedEffect(Unit) { DownloadNotificationManager.initialize(context) }
 
-  LaunchedEffect(Unit) {
-    WorkManager.getInstance(context)
-      .getWorkInfosForUniqueWorkLiveData("update_download")
-      .observeForever { workInfos ->
-        val workInfo = workInfos?.firstOrNull() ?: return@observeForever
+  // Re-attaches to a download that is already running (Back, recreation, reopening the screen) and detaches on leave.
+  // The work itself is never cancelled here; only the observer is removed.
+  DisposableEffect(Unit) {
+    val liveData = WorkManager.getInstance(context).getWorkInfosForUniqueWorkLiveData("update_download")
+    val observer = androidx.lifecycle.Observer<List<WorkInfo>> { workInfos ->
+        val workInfo = workInfos?.firstOrNull() ?: return@Observer
 
         when (workInfo.state) {
+          WorkInfo.State.ENQUEUED -> isDownloading = true
           WorkInfo.State.RUNNING -> {
             isDownloading = true
             downloadProgress = workInfo.progress.getFloat("progress", 0f)
@@ -175,7 +178,9 @@ fun UpdateScreen(navController: NavHostController) {
           }
           else -> {}
         }
-      }
+    }
+    liveData.observeForever(observer)
+    onDispose { liveData.removeObserver(observer) }
   }
 
   LaunchedEffect(isDownloadComplete, downloadedFile) {
@@ -333,7 +338,7 @@ fun UpdateScreen(navController: NavHostController) {
                           }
                         ContextCompat.startActivity(context, installIntent, null)
                       }
-                    } else {
+                    } else if (!isDownloading) {
                       // Remove any previously downloaded APK before fetching the fresh one.
                       echo.music.iad1tya.echomusic.updater.downloadmanager.UpdateApkCleaner.clear(context)
                       val urlToDownload =
@@ -363,7 +368,7 @@ fun UpdateScreen(navController: NavHostController) {
                       WorkManager.getInstance(context)
                         .enqueueUniqueWork(
                           "update_download",
-                          ExistingWorkPolicy.REPLACE,
+                          ExistingWorkPolicy.KEEP,
                           downloadRequest
                         )
                       isDownloading = true

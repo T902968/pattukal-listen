@@ -153,7 +153,12 @@ class BottomSheetState(
 
   val isCollapsed by derivedStateOf { value == collapsedBound }
 
-  val isOpenedBeyondMini by derivedStateOf { value > collapsedBound + 12.dp }
+  // Also needs the animation's *target* to be beyond the mini player. While insets change (opening a Settings
+  // page hides the nav bar and shifts collapsedBound) the value lags behind and is briefly "opened", which turned
+  // this Back handler on and swallowed system Back and the back gesture. The target is already the mini player then.
+  val isOpenedBeyondMini by derivedStateOf {
+    value > collapsedBound + 12.dp && animatable.targetValue > collapsedBound + 12.dp
+  }
 
   val isExpanded by derivedStateOf { value == animatable.upperBound }
 

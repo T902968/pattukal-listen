@@ -97,7 +97,9 @@ fun SongCardRow(title: String, songs: List<SongItem>, subtitle: String? = null) 
   val haptics = LocalHapticFeedback.current
   val scope = androidx.compose.runtime.rememberCoroutineScope()
   val skipped = rememberSkippedIds()
-  val visible = songs.filter { it.id !in skipped }
+  // Search results can repeat a song. LazyRow keys must be unique, and a duplicate throws
+  // "Key was already used" the moment the second copy is composed (e.g. scrolling back), crashing the app.
+  val visible = songs.filter { it.id !in skipped }.distinctBy { it.id }
   if (visible.isEmpty()) return
 
   Column(Modifier.fillMaxWidth().padding(top = 8.dp)) {
