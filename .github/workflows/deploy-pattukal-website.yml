@@ -4,10 +4,6 @@ on:
   push:
     branches:
       - main
-    paths:
-      - 'index.html'
-      - 'docs/pattukal-official-music-app-download.html'
-      - '.github/workflows/deploy-pattukal-website.yml'
   workflow_dispatch:
 
 permissions:
@@ -47,6 +43,8 @@ jobs:
           else
             echo "web app branch not found; skipping /app-test/"
           fi
+          touch _site/.nojekyll
+          test -s _site/app-test/index.html || { echo "app-test/index.html missing, refusing to publish a site without it"; exit 1; }
 
       - name: Configure GitHub Pages
         uses: actions/configure-pages@v5
