@@ -30,6 +30,8 @@ jobs:
           git show FETCH_HEAD:index.html > _site/index.html
           git show FETCH_HEAD:docs/pattukal-official-music-app-download.html > _site/pattukal-official-music-app-download.html 2>/dev/null || true
           cp -r web-app/. _site/app-test/
+          touch _site/.nojekyll
+          test -s _site/app-test/index.html || { echo "app-test/index.html missing"; exit 1; }
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
