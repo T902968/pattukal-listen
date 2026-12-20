@@ -63,7 +63,7 @@ function build(el,cfg){
   const v=`url(#${s.id}) blur(${cfg.blur}px) saturate(${cfg.sat}) brightness(1.06)`;
   el.style.backdropFilter=v;el.style.webkitBackdropFilter=v;
 }
-const GLASS=[['.navpill',{bezel:22,scale:24,blur:2.2,sat:1.7}],['.navsearch',{bezel:20,scale:22,blur:2.2,sat:1.7}],['#mini',{bezel:22,scale:22,blur:2.2,sat:1.7}]];
+const GLASS=[['.navpill',{bezel:22,scale:24,blur:2.2,sat:1.7}],['.topgear',{bezel:14,scale:14,blur:1.6,sat:1.6}],['.navsearch',{bezel:20,scale:22,blur:2.2,sat:1.7}],['#mini',{bezel:22,scale:22,blur:2.2,sat:1.7}]];
 let glassOn=false,rafG=0;
 function refreshGlass(){
   cancelAnimationFrame(rafG);rafG=requestAnimationFrame(()=>{
