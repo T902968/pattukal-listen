@@ -1,0 +1,91 @@
+/* Pattukal Web: liquid glass, animated play/pause, desktop layout, new audio features. */
+
+/* ---------- animated play / pause morph ---------- */
+.pp{position:relative;display:block;width:1em;height:1em;pointer-events:none}
+.pp i{position:absolute;top:0;height:100%;background:currentColor;
+  transition:left .42s cubic-bezier(.34,1.56,.64,1),width .42s cubic-bezier(.34,1.56,.64,1),clip-path .42s cubic-bezier(.34,1.56,.64,1),border-radius .3s}
+/* paused = play triangle (two halves of one triangle) */
+.pp i:nth-child(1){left:24%;width:34%;clip-path:polygon(0 0,100% 25%,100% 75%,0 100%);border-radius:3px 0 0 3px}
+.pp i:nth-child(2){left:58%;width:34%;clip-path:polygon(0 25%,100% 50%,100% 50%,0 75%)}
+/* playing = pause bars */
+.is-playing .pp i:nth-child(1){left:14%;width:28%;clip-path:polygon(0 0,100% 0,100% 100%,0 100%);border-radius:3px}
+.is-playing .pp i:nth-child(2){left:58%;width:28%;clip-path:polygon(0 0,100% 0,100% 100%,0 100%);border-radius:3px}
+#pplay,#mplay{position:relative;overflow:visible;transition:transform .25s cubic-bezier(.34,1.56,.64,1),box-shadow .3s}
+#pplay:active,#mplay:active{transform:scale(.88)}
+#pplay{font-size:28px;background:radial-gradient(120% 120% at 30% 15%,#fff 0%,var(--fg) 55%,color-mix(in srgb,var(--fg) 82%,var(--acc)) 100%);color:var(--bg);box-shadow:0 8px 26px color-mix(in srgb,var(--acc) 35%,transparent),inset 0 2px 0 rgba(255,255,255,.7),inset 0 -3px 8px rgba(0,0,0,.18)}
+#pplay::after{content:"";position:absolute;inset:-6px;border-radius:50%;border:2px solid var(--acc);opacity:0;pointer-events:none}
+#player.playing #pplay::after{animation:ppring 2.4s ease-out infinite}
+@keyframes ppring{0%{transform:scale(.92);opacity:.55}100%{transform:scale(1.3);opacity:0}}
+#mplay{font-size:22px}
+.pprip{position:absolute;border-radius:50%;background:currentColor;opacity:.28;transform:scale(0);pointer-events:none;animation:pprip .55s ease-out forwards}
+@keyframes pprip{to{transform:scale(2.6);opacity:0}}
+
+/* ---------- liquid glass surfaces ---------- */
+.lgs{position:relative;isolation:isolate}
+.glassjs #app .navpill,.glassjs #app .navsearch,.glassjs #app #mini{
+  background:linear-gradient(180deg,rgba(255,255,255,.14),rgba(255,255,255,.04));
+  box-shadow:0 12px 34px rgba(0,0,0,.34),inset 0 1px 0 rgba(255,255,255,.38),inset 0 -1px 0 rgba(255,255,255,.08),inset 0 0 22px rgba(255,255,255,.06)}
+/* angled specular rim */
+.glassjs .lgs::before{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;z-index:2;padding:1.2px;
+  background:linear-gradient(135deg,rgba(255,255,255,.85),rgba(255,255,255,0) 32%,rgba(255,255,255,0) 66%,rgba(255,255,255,.55));
+  -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude;opacity:.8}
+/* sliding glass lens behind the active tab */
+.navlens{position:absolute;top:6px;bottom:6px;left:0;width:0;border-radius:99px;z-index:0;pointer-events:none;
+  background:linear-gradient(180deg,rgba(255,255,255,.3),rgba(255,255,255,.1));
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.55),inset 0 -1px 0 rgba(255,255,255,.12),0 4px 14px rgba(0,0,0,.25);
+  transition:transform .55s cubic-bezier(.3,1.45,.5,1),width .55s cubic-bezier(.3,1.45,.5,1),opacity .2s}
+.navlens.press{transform:var(--lx) scale(1.12,1.18)!important;transition-duration:.2s}
+.glassjs #app .navpill button.on{background:none!important;box-shadow:none!important}
+.glassjs #app .navpill button{position:relative;z-index:1;transition:color .25s}
+.glassjs #app nav .navsearch.on{background:linear-gradient(180deg,rgba(255,255,255,.3),rgba(255,255,255,.1))}
+.glassjs #app nav .navico{transition:transform .35s cubic-bezier(.34,1.56,.64,1)}
+.glassjs #app nav button.on .navico{transform:scale(1.12)}
+.glassjs.lite .navlens{transition:none}
+
+/* ---------- player controls: +/-10 seconds and audio button ---------- */
+.ctl .ib.sk{width:40px;height:40px;font-size:11px;font-weight:700;letter-spacing:-.3px;flex-direction:column;line-height:1;background:linear-gradient(180deg,rgba(255,255,255,.18),rgba(255,255,255,.05));border:1px solid rgba(255,255,255,.2);box-shadow:inset 0 1px 0 rgba(255,255,255,.3)}
+.ctl .ib.sk svg{width:16px;height:16px;margin-bottom:1px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.ctl .ib.sm{width:40px;height:40px}
+.ctl .ib{flex:none}
+@media (max-width:359px){.ctl .ib.sk,.ctl .ib.sm{width:34px;height:34px}.ctl .ib{width:38px;height:38px}.ctl .ib.big{width:60px;height:60px}}
+.newdot{position:absolute;top:3px;right:3px;width:9px;height:9px;border-radius:50%;background:#ff3b4e;box-shadow:0 0 0 2px var(--bg),0 0 8px #ff3b4e;pointer-events:none}
+#baudio{position:relative}
+
+/* ---------- audio lab sheet ---------- */
+.alab h3{margin:0 0 4px}
+.alab .arow{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 0;border-bottom:1px solid var(--line)}
+.alab .arow:last-of-type{border-bottom:0}
+.alab .arow small{display:block;color:var(--mut);font-size:12px;margin-top:2px}
+.alab .arow input[type=range]{flex:1;max-width:52%;min-width:120px;accent-color:var(--acc)}
+.alab .sw{position:relative;width:50px;height:30px;border-radius:99px;background:var(--glass);border:1px solid var(--line);flex:none;transition:background .25s}
+.alab .sw::after{content:"";position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:#fff;box-shadow:0 2px 6px rgba(0,0,0,.4);transition:transform .3s cubic-bezier(.34,1.56,.64,1)}
+.alab .sw[aria-checked=true]{background:var(--acc);border-color:var(--acc)}
+.alab .sw[aria-checked=true]::after{transform:translateX(20px)}
+.alab .achips{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;flex:1}
+.alab .val{min-width:38px;text-align:right;color:var(--mut);font-size:12px;font-variant-numeric:tabular-nums}
+.alab .note{color:var(--mut);font-size:12px;margin:10px 0 0}
+
+/* ---------- desktop ---------- */
+@media (hover:hover){
+  #app .navpill button:hover,#app .navsearch:hover{color:var(--fg)}
+  .card:hover img{transform:translateY(-3px) scale(1.02)}.card img{transition:transform .25s}
+  .ib:hover{filter:brightness(1.12)}
+  #pplay:hover{transform:scale(1.06)}
+}
+@media (min-width:900px){
+  #app{max-width:1180px}
+  main{padding-left:32px;padding-right:32px}
+  .card{flex-basis:168px}.card img{width:168px;height:168px}
+  #app nav{justify-content:center}
+  #app .navpill button:not(.on) span:not(.navico){display:inline}
+  #app .navpill button{min-width:132px}
+  #app #mini{left:50%;right:auto;width:min(640px,calc(100% - 28px));transform:translateX(-50%)}
+  .sheet{max-width:560px;margin-left:auto;margin-right:auto}
+}
+@media (min-width:900px) and (min-height:760px){
+  .pin{max-width:620px}
+}
+@media (prefers-reduced-motion:reduce){.navlens,.pp i,#pplay,#mplay{transition-duration:.01s}#player.playing #pplay::after{animation:none}}
+
+.alab .arow.stack{flex-wrap:wrap}.alab .arow.stack .achips{flex-basis:100%;justify-content:flex-start}
+body:has(#sheet.on) #buddy{display:none!important}

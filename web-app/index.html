@@ -211,12 +211,13 @@ main{padding-bottom:calc(env(safe-area-inset-bottom) + 190px)!important}
 .lite #app nav,.lite #app .navpill,.lite #app .navsearch,.lite #app #mini{backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
 .lite #app .navpill,.lite #app .navsearch,.lite #app #mini{background:var(--bg2)}
 </style>
+<link rel="stylesheet" href="lab.css?v=1">
 </head>
 <body>
 <div id="app">
   <header id="topbar"><div class="brandmark"><span class="brandcube"><img src="icon-192.png" alt="" width="38" height="38"></span><span><b>Pattukal</b><small>YOUR MUSIC UNIVERSE</small></span></div><button id="topsettings" class="topgear" aria-label="Open settings" title="Settings">⚙</button></header>
   <main id="main"></main>
-  <div id="mini"><img id="mimg" alt=""><div class="t" id="mtxt"></div><button class="ib" id="mplay">▶</button><button class="ib" id="mnext" aria-label="Next song">⏭</button></div>
+  <div id="mini"><img id="mimg" alt=""><div class="t" id="mtxt"></div><button class="ib" id="mplay" aria-label="Play"><span class="pp" aria-hidden="true"><i></i><i></i></span></button><button class="ib" id="mnext" aria-label="Next song">⏭</button></div>
   <nav aria-label="Main navigation"><div class="navpill"><button data-t="home" class="on"><span class="navico">⌂</span><span>Home</span></button><button data-t="library"><span class="navico">▤</span><span>Library</span></button></div><button data-t="search" class="navsearch" aria-label="Search"><span class="navico">⌕</span></button></nav>
 </div>
 
@@ -230,7 +231,7 @@ main{padding-bottom:calc(env(safe-area-inset-bottom) + 190px)!important}
     <div class="times"><span id="tcur">0:00</span><span id="tdur">0:00</span></div>
     <div class="ctl">
       <button class="ib sm" id="pshuf" aria-label="Shuffle">⤮</button><button class="ib" id="pprev" aria-label="Previous">⏮</button>
-      <button class="ib big" id="pplay" aria-label="Play">▶</button>
+      <button class="ib big" id="pplay" aria-label="Play"><span class="pp" aria-hidden="true"><i></i><i></i></span></button>
       <button class="ib" id="pnext" aria-label="Next">⏭</button><button class="ib sm" id="prep" aria-label="Repeat">⟲</button>
     </div>
     <div class="tools">
@@ -522,7 +523,7 @@ function showNow(){
   setImg($('#pimg'),cur.id);$('#bgimg').referrerPolicy='no-referrer';$('#bgimg').src=thumb(cur.id);$('#ptitle').textContent=cur.title;$('#pby').textContent=cur.artist;
   $('#art').classList.remove('video');$('#art').classList.toggle('crop',S.cropThumb);$('#bamb').style.display=S.ambienceBtn?'':'none';document.title=cur.title+' · Pattukal';uiPlay();
 }
-function uiPlay(){const g=playing?'❚❚':'▶';$('#mplay').textContent=g;$('#pplay').textContent=g;
+function uiPlay(){$('#mplay').classList.toggle('is-playing',!!playing);$('#pplay').classList.toggle('is-playing',!!playing);
   const lbl=playing?'Pause':'Play';$('#mplay').setAttribute('aria-label',lbl);$('#pplay').setAttribute('aria-label',lbl);
   $('#player').classList.toggle('playing',playing);
   if(cur){const l=isLiked(cur.id);$('#plike').textContent=l?'♥':'♡';$('#plike').classList.toggle('on',l)}
@@ -939,7 +940,7 @@ function dgText(){return [APP_VER,'platform: '+navigator.userAgent.slice(0,90),'
 
 /* ---------- lazy extras (Galaxy, Buddy) are only fetched when used ---------- */
 let extrasP=null;
-function ensurePK(){if(!window.PK)window.PK={};Object.assign(window.PK,{S,LS,toast,sheet,closeSheet,search,sx,visible,play,playNext,addQueue,hist,likes,seen,LANGS,MOODS,GENRES,esc,thumb,shuffle,topArtists,openSearch,go:t=>go(t),getCur:()=>cur,isPlaying:()=>playing,still,loadQueue,sessions,MOODQ:langPart,uniqHist,toggle,openPlayer,effAcc:()=>ACC,like,setShuffle:(v)=>setShuffle(v),shuf:()=>shuf,getTab:()=>tab,save:saveS})}
+function ensurePK(){if(!window.PK)window.PK={};Object.assign(window.PK,{au,seekBy:d=>{if(!ytReady||!dur)return;seekTo(pos+d)},S,LS,toast,sheet,closeSheet,search,sx,visible,play,playNext,addQueue,hist,likes,seen,LANGS,MOODS,GENRES,esc,thumb,shuffle,topArtists,openSearch,go:t=>go(t),getCur:()=>cur,isPlaying:()=>playing,still,loadQueue,sessions,MOODQ:langPart,uniqHist,toggle,openPlayer,effAcc:()=>ACC,like,setShuffle:(v)=>setShuffle(v),shuf:()=>shuf,getTab:()=>tab,save:saveS})}
 function loadExtras(){if(window.PK&&PK.galaxy)return Promise.resolve();if(extrasP)return extrasP;ensurePK();
   extrasP=new Promise((res,rej)=>{const s=document.createElement('script');s.src='extras.js?v=1';s.onload=res;s.onerror=()=>{extrasP=null;rej()};document.head.appendChild(s)});return extrasP}
 /* Winter Edition, overlay effects, Gesture Music, Capsule, Time Fold: loaded right after first paint */
@@ -972,5 +973,7 @@ document.querySelectorAll('[title]').forEach(b=>{if(b.tagName==='BUTTON'&&!b.get
 $('#pclose').setAttribute('aria-label','Close player');$('#pmenu').setAttribute('aria-label','Song menu');$('#mplay').setAttribute('aria-label','Play');
 if(!S.langs||!S.langs.length){tab='home';go('home')}else go(tab);
 </script>
+<script>ensurePK();</script>
+<script src="lab.js?v=1" defer></script>
 </body>
 </html>
