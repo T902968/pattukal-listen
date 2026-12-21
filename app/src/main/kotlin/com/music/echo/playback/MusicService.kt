@@ -3477,6 +3477,8 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
     return ResolvingDataSource.Factory(DefaultDataSource.Factory(this, createCacheDataSource())) {
       dataSpec ->
       val mediaId = dataSpec.key ?: error("No media id")
+      // Podcast items carry a direct RSS enclosure URL and must bypass YouTube stream resolution.
+      if (mediaId.startsWith("podcast:")) return@Factory dataSpec
       if (mediaId.isLocalMediaId()) {
         val localUri = android.net.Uri.parse(mediaId)
         try {
