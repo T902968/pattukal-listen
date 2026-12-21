@@ -104,7 +104,6 @@ private class PodcastCatalog(private val client: HttpClient) {
         val xml = client.get(show.feedUrl).bodyAsText()
         val parser = Xml.newPullParser().apply {
             setInput(StringReader(xml))
-            processNamespaces = false
         }
         val result = mutableListOf<PodcastEpisode>()
         var insideEntry = false
