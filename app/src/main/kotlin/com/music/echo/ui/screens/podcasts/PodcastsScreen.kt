@@ -306,6 +306,8 @@ fun PodcastsScreen() {
                     val mediaItem = MediaItem.Builder()
                         .setMediaId(episode.audioUrl)
                         .setUri(episode.audioUrl)
+                        // MusicService uses this key to identify direct podcast streams.
+                        .setCustomCacheKey("podcast:${episode.audioUrl}")
                         .setMediaMetadata(metadata)
                         .build()
                     playerConnection?.let { connection ->
