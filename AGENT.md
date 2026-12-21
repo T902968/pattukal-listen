@@ -197,7 +197,7 @@ ui/
   component/    Reusable Compose components (backdrop, floating tab bar, shimmer, etc.)
   menu/         Context/dropdown menus
   player/       Now-playing / player UI
-  screens/      Top-level screens (Home, Search, Library, Album, Artist, Settings, etc.)
+  screens/      Top-level screens (Home, Search, Library, Podcasts, Album, Artist, Settings, etc.)
   theme/        Theme.kt, Type.kt, Font.kt, color extraction, dynamic color
   utils/        UI-specific utilities
 utils/          General utilities (largest non-UI folder, 44 files)
@@ -377,7 +377,7 @@ Ambient Mode keeps the existing album-art square and layers muted Canvas artwork
 
 
 ## Podcasts navigation and swipe navigation
-- **Podcasts tab:** `Screens.Podcasts` opens the existing YouTube Music Home Podcasts chip through `HomeScreen(initialChipTitle = "Podcasts")`. Keep the original HomeViewModel chip endpoint and filtering path; do not duplicate podcast browsing or playback logic.
+- **Podcasts tab:** `Screens.Podcasts` routes to the dedicated audio-only Compose screen at `ui/screens/podcasts/PodcastsScreen.kt`. It discovers public podcast shows through Apple's public iTunes Search API, loads episode audio from RSS/Atom enclosure URLs, and sends those direct audio URLs to the existing Media3 player via `LocalPlayerConnection`. It does not extract YouTube audio or create a second player. Podcast artwork uses the publisher image when available and a Compose-generated title/category fallback otherwise. The catalog currently searches the India storefront; language/topic searches are query-driven. Keep the feed parser tolerant of missing optional metadata and never invent feed URLs.
 - **Floating navigation:** `FloatingNavigationToolbar` retains one animated sliding selection pill on the existing liquid-glass surface. Horizontal swipes move to the adjacent navigation item; do not add separate bubbles or independent per-tab indicators.
 - **Video cinema controls:** `SongVideo.kt` uses an independent silent video-only ExoPlayer; it does not synchronize video playback with the music player's timeline or transport. A single tap toggles temporary controls, which auto-hide during playback; double-taps on the left/right seek by 10 seconds. Playback state lives in `CinemaVideoSession` (`SongVideo.kt`): the ExoPlayer exists only while Cinema's Video stage is selected and is released when it is left, and it pauses on ON_STOP. The stage UI is `ui/immersive/CinemaVideoStage.kt`, rendered into a `TextureView` with its own aspect maths: Fit (whole picture), Fill (uniform scale until covered, crops, never stretches), Zoom (pinch 1-4x with pan; resets for every video). Fullscreen is in place inside Cinema mode (no `Dialog`): `VideoFullscreenEffect` requests `SCREEN_ORIENTATION_SENSOR_LANDSCAPE`, hides the system bars and restores the previous orientation and bars on exit; back leaves fullscreen first. `MainActivity` declares `configChanges` so rotating does not recreate it and kill the player. Quality: Auto picks the best height up to a cap (480 on lite/low-RAM devices, 720 on metered networks, else 1080) and steps down after errors or three stalls in 45 s; the manual list is exactly `VideoStream.availableHeights` from the resolver, never a fixed list. A progressive stream cannot adapt mid-playback, so Auto adapts by reloading at a lower height. The blurred ambient backdrop and colour glow come from the video's thumbnail (`mqdefault`), not live frames; API < 31 or lite mode uses a palette gradient instead of blur.
 

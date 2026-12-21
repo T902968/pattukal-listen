@@ -103,3 +103,8 @@ The Watch Video dialog expands to the available full-screen window in either por
 ## Cinema Mode inline video stage
 
 The first Cinema Mode stage is Video and fills the existing central artwork stage; it must not open as a floating bubble or dialog. The original artwork presentation remains available as the final stage. Video playback remains muted and synchronized to Pattukal's existing audio player, with seek and transport controls synchronized to that player. The stage adapts to portrait or landscape available space and uses a fit resize mode.
+
+
+## Audio-only Podcasts
+
+The Podcasts destination is a dedicated discovery and listening screen, separate from the YouTube Music Home feed. Use a compact typography-led header, search field, horizontally grouped language/topic filters, and flat translucent show/episode rows. Publisher artwork is preferred; when absent, draw a title-led square fallback in Compose using the app's active accent and a dark neutral base. Episode taps must pass the RSS enclosure URL and episode metadata into the existing Media3 player connection. Do not add a video surface or a second player for podcasts.

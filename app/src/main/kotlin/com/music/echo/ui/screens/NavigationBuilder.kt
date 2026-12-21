@@ -39,6 +39,7 @@ import echo.music.iad1tya.ui.screens.playlist.CachePlaylistScreen
 import echo.music.iad1tya.ui.screens.playlist.LocalPlaylistScreen
 import echo.music.iad1tya.ui.screens.playlist.OnlinePlaylistScreen
 import echo.music.iad1tya.ui.screens.playlist.TopPlaylistScreen
+import echo.music.iad1tya.ui.screens.podcasts.PodcastsScreen
 import echo.music.iad1tya.ui.screens.recognition.RecognitionHistoryScreen
 import echo.music.iad1tya.ui.screens.recognition.RecognitionScreen
 import echo.music.iad1tya.ui.screens.search.OnlineSearchResult
@@ -75,13 +76,7 @@ fun NavGraphBuilder.navigationBuilder(
     HomeScreen(navController = navController, snackbarHostState = snackbarHostState)
   }
 
-  composable(Screens.Podcasts.route) {
-    HomeScreen(
-      navController = navController,
-      snackbarHostState = snackbarHostState,
-      initialChipTitle = "Podcasts"
-    )
-  }
+  composable(Screens.Podcasts.route) { PodcastsScreen() }
 
   composable(Screens.Search.route) {
     val pureBlackEnabled by rememberPreference(PureBlackKey, defaultValue = false)

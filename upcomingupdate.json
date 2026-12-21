@@ -26,8 +26,8 @@
     "Cinema mode now plays the video for songs that have one available",
     "Rate Pattukal: a star-rating step after choosing your language, with optional feedback sent to us",
     "App updates keep downloading in the background with a notification showing progress, even if you press Back",
-    "Podcasts tab now shows podcasts only. More podcast features are on the way: podcast playlists are in the works and coming in the next update",
-    "More liquid glass polish, with refined finishing, transparency and blur"
+    "More liquid glass polish, with refined finishing, transparency and blur",
+    "Dedicated audio-only Podcasts library: discover multilingual shows, browse RSS episodes and play direct podcast audio through Pattukal's existing player, with custom artwork fallbacks."
   ],
   "bug_fixes": [
     "Fixed the Settings Back button so you can leave Settings without the cross",
