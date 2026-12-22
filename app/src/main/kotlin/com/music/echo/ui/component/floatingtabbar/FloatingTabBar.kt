@@ -775,7 +775,7 @@ private fun SharedTransitionScope.ExpandedTabs(
       Box(
         Modifier.offset(x = animatedOffset)
           .width(animatedWidth)
-          .height(52.dp)
+          .height(animatedHeight)
           .graphicsLayer {
             scaleX = 1f + (travel / 500f).coerceAtMost(0.14f)
             scaleY = 1f - (travel / 900f).coerceAtMost(0.07f)
