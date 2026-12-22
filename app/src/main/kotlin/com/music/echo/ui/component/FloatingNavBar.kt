@@ -7,6 +7,7 @@ import androidx.compose.animation.AnimatedVisibilityScope
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -20,6 +21,7 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
 import echo.music.iad1tya.ui.component.floatingtabbar.FloatingTabBar
 import echo.music.iad1tya.ui.component.floatingtabbar.FloatingTabBarDefaults
 import echo.music.iad1tya.ui.component.floatingtabbar.FloatingTabBarScrollConnection
@@ -85,15 +87,16 @@ fun AppFloatingNavBar(
       else -> MaterialTheme.colorScheme.onSurfaceVariant
     }
 
+  // Give each independently-sized surface its own glass modifier. Sharing one
+  // backdrop modifier between the tab pill and player accessory can reuse a
+  // stale outline when their measured sizes differ.
+  val pillShape = remember { RoundedCornerShape(percent = 50) }
   val tabBarContentModifier =
-    if (useGlass) {
-      Modifier.liquidGlass(
-        config = glassConfig,
-        shape = RoundedCornerShape(percent = 50),
-      )
-    } else {
-      Modifier
-    }
+    if (useGlass) Modifier.liquidGlass(config = glassConfig, shape = pillShape) else Modifier
+  val inlineAccessoryGlassModifier =
+    if (useGlass) Modifier.liquidGlass(config = glassConfig, shape = pillShape) else Modifier
+  val expandedAccessoryGlassModifier =
+    if (useGlass) Modifier.liquidGlass(config = glassConfig, shape = pillShape) else Modifier
 
   val selectedTabKey =
     navigationItems
@@ -118,7 +121,7 @@ fun AppFloatingNavBar(
           isInline = true,
           contentColor = accessoryContentColor,
           onClick = onAccessoryClick,
-          modifier = accessoryModifier.then(tabBarContentModifier),
+          modifier = accessoryModifier.then(inlineAccessoryGlassModifier),
         )
       }
     } else {
@@ -133,7 +136,7 @@ fun AppFloatingNavBar(
           isInline = false,
           contentColor = accessoryContentColor,
           onClick = onAccessoryClick,
-          modifier = accessoryModifier.fillMaxWidth().then(tabBarContentModifier),
+          modifier = accessoryModifier.fillMaxWidth().then(expandedAccessoryGlassModifier),
         )
       }
     } else {
@@ -143,7 +146,7 @@ fun AppFloatingNavBar(
   FloatingTabBar(
     selectedTabKey = selectedTabKey,
     scrollConnection = scrollConnection,
-    modifier = modifier,
+    modifier = modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(bottom = 8.dp),
     tabBarContentModifier = tabBarContentModifier,
     inlineAccessory = inlineAccessory,
     expandedAccessory = expandedAccessory,
