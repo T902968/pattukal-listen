@@ -221,7 +221,7 @@ fun PodcastsScreen() {
             ) {
                 Text("PODCASTS", color = MaterialTheme.colorScheme.primary, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
                 Text("Listen beyond music.", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
-                Text("Discover audio shows from Malayalam and around the world.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("Discover audio shows, epics and stories in multiple languages.", color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
         item {
@@ -250,7 +250,7 @@ fun PodcastsScreen() {
             Column(modifier = Modifier.padding(start = 20.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
                 Text("EXPLORE BY LANGUAGE", fontWeight = FontWeight.Bold, fontSize = 12.sp, letterSpacing = 1.sp)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf("Malayalam", "English", "Tamil", "Hindi", "Arabic").forEach { language ->
+                    listOf("Malayalam", "Hindi", "Tamil", "Telugu", "Kannada", "Sanskrit", "English", "Arabic").forEach { language ->
                         Text(
                             language,
                             modifier = Modifier.clip(RoundedCornerShape(30.dp))
