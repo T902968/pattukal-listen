@@ -185,6 +185,7 @@ fun PodcastsScreen() {
     var episodes by remember { mutableStateOf(emptyList<PodcastEpisode>()) }
     var loading by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf<String?>(null) }
+    var selectedEpic by remember { mutableStateOf<String?>(null) }
 
     DisposableEffect(client) {
         onDispose { client.close() }
@@ -192,6 +193,8 @@ fun PodcastsScreen() {
 
     fun search(term: String) {
         query = term
+        if (term.contains("ramayana", ignoreCase = true)) selectedEpic = "Ramayana"
+        else if (term.contains("mahabharata", ignoreCase = true)) selectedEpic = "Mahabharata"
         selectedShow = null
         episodes = emptyList()
         loading = true
@@ -274,7 +277,7 @@ fun PodcastsScreen() {
                             language,
                             modifier = Modifier.clip(RoundedCornerShape(30.dp))
                                 .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f))
-                                .clickable { search("$language podcast") }
+                                .clickable { val epic = selectedEpic; search(if (epic != null) "$epic $language audiobook" else "$language podcast") }
                                 .padding(horizontal = 13.dp, vertical = 9.dp),
                             fontSize = 12.sp
                         )
