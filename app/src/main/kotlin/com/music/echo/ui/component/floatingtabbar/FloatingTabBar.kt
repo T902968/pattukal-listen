@@ -91,7 +91,9 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import kotlin.math.roundToInt
 
@@ -718,6 +720,7 @@ private fun SharedTransitionScope.ExpandedTabs(
   val tabHeights = remember { mutableStateMapOf<Int, Dp>() }
   val tabOffsets = remember { mutableStateMapOf<Int, Dp>() }
   val density = LocalDensity.current
+  val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
   var tabRowWidthPx by remember { mutableIntStateOf(0) }
 
   val selectedIndex = scope.tabs.indexOfFirst { it.key == selectedTabKey }
@@ -817,7 +820,8 @@ private fun SharedTransitionScope.ExpandedTabs(
               val step = if (swipeTabs.isNotEmpty()) tabRowWidthPx.toFloat() / swipeTabs.size else 0f
               if (step > 0f && kotlin.math.abs(totalDrag) > step * 0.18f) {
                 val deltaIndex = (totalDrag / step).roundToInt()
-                val targetIndex = (selectedSwipeIndex - deltaIndex).coerceIn(0, swipeTabs.lastIndex)
+                val logicalDelta = if (isRtl) -deltaIndex else deltaIndex
+                val targetIndex = (selectedSwipeIndex - logicalDelta).coerceIn(0, swipeTabs.lastIndex)
                 if (targetIndex != selectedSwipeIndex) swipeTabs[targetIndex].onClick()
               }
             },
