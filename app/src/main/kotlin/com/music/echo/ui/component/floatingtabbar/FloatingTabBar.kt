@@ -817,7 +817,7 @@ private fun SharedTransitionScope.ExpandedTabs(
           detectHorizontalDragGestures(
             onDragEnd = {
               val swipeTabs = scope.tabs + listOfNotNull(scope.standaloneTab)
-              val step = if (swipeTabs.isNotEmpty()) tabRowWidthPx.toFloat() / swipeTabs.size else 0f
+              val step = if (scope.tabs.isNotEmpty()) tabRowWidthPx.toFloat() / scope.tabs.size else 0f
               if (step > 0f && kotlin.math.abs(totalDrag) > step * 0.18f) {
                 val deltaIndex = (totalDrag / step).roundToInt()
                 val logicalDelta = if (isRtl) -deltaIndex else deltaIndex
