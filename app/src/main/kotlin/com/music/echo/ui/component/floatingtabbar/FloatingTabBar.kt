@@ -42,6 +42,8 @@ import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -83,11 +85,14 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import kotlin.math.roundToInt
 
 /**
  * A floating tab bar that can transition between inline and expanded states.
@@ -712,6 +717,7 @@ private fun SharedTransitionScope.ExpandedTabs(
   val tabHeights = remember { mutableStateMapOf<Int, Dp>() }
   val tabOffsets = remember { mutableStateMapOf<Int, Dp>() }
   val density = LocalDensity.current
+  var tabRowWidthPx by remember { mutableIntStateOf(0) }
 
   val selectedIndex = scope.tabs.indexOfFirst { it.key == selectedTabKey }.takeIf { it >= 0 } ?: 0
   val targetWidth = tabWidths[selectedIndex] ?: 0.dp
@@ -790,7 +796,28 @@ private fun SharedTransitionScope.ExpandedTabs(
 
     Row(
       horizontalArrangement = Arrangement.spacedBy(sizes.tabSpacing),
-      verticalAlignment = Alignment.CenterVertically
+      verticalAlignment = Alignment.CenterVertically,
+      modifier = Modifier
+        .fillMaxWidth()
+        .onSizeChanged { tabRowWidthPx = it.width }
+        .pointerInput(selectedIndex, tabRowWidthPx, scope.tabs) {
+          var totalDrag = 0f
+          detectHorizontalDragGestures(
+            onDragEnd = {
+              val step = if (scope.tabs.isNotEmpty()) tabRowWidthPx.toFloat() / scope.tabs.size else 0f
+              if (step > 0f && kotlin.math.abs(totalDrag) > step * 0.18f) {
+                val deltaIndex = (totalDrag / step).roundToInt()
+                val targetIndex = (selectedIndex - deltaIndex).coerceIn(0, scope.tabs.lastIndex)
+                if (targetIndex != selectedIndex) scope.tabs[targetIndex].onClick()
+              }
+            },
+            onDragCancel = { totalDrag = 0f },
+            onHorizontalDrag = { change, dragAmount ->
+              totalDrag += dragAmount
+              change.consume()
+            }
+          )
+        }
     ) {
       scope.tabs.forEachIndexed { index, tab ->
         Tab(
