@@ -791,6 +791,9 @@ private fun SharedTransitionScope.ExpandedTabs(
             ),
             shapes.tabShape,
           )
+          // Reuse Pattukal's configured Liquid Glass pipeline for the moving
+          // selection lens instead of rendering the indicator as a flat tint.
+          .then(tabBarContentModifier)
       )
     }
 
