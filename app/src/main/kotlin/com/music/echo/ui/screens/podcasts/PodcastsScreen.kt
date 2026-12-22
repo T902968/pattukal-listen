@@ -74,6 +74,25 @@ private data class PodcastEpisode(
     val duration: String
 )
 
+private val epicPodcastShows = listOf(
+    PodcastShow(
+        id = -101L,
+        title = "Ramayana – Valmiki Ramayanam",
+        author = "Podcast Bharatii · Sanskrit",
+        artwork = "https://i.imgur.com/dQjPQYi.jpg",
+        feedUrl = "https://raw.githubusercontent.com/sanskrit-coders/rss-feeds/master/feeds/sa/rAmAyaNa-mUlam.rss",
+        category = "Ramayana · Sanskrit audio"
+    ),
+    PodcastShow(
+        id = -102L,
+        title = "The Stories of Mahabharata",
+        author = "Sudipta Bhawmik · English",
+        artwork = null,
+        feedUrl = "https://feeds.acast.com/public/shows/thestoriesofmahabharata",
+        category = "Mahabharata · English audio"
+    )
+)
+
 private class PodcastCatalog(private val client: HttpClient) {
     suspend fun search(term: String): List<PodcastShow> = withContext(Dispatchers.IO) {
         val encoded = URLEncoder.encode(term.ifBlank { "Malayalam podcast" }, "UTF-8")
@@ -180,7 +199,7 @@ fun PodcastsScreen() {
     val catalog = remember(client) { PodcastCatalog(client) }
     val scope = rememberCoroutineScope()
     var query by remember { mutableStateOf("Malayalam podcast") }
-    var shows by remember { mutableStateOf(emptyList<PodcastShow>()) }
+    var shows by remember { mutableStateOf(epicPodcastShows) }
     var selectedShow by remember { mutableStateOf<PodcastShow?>(null) }
     var episodes by remember { mutableStateOf(emptyList<PodcastEpisode>()) }
     var loading by remember { mutableStateOf(false) }
@@ -211,7 +230,7 @@ fun PodcastsScreen() {
         }
     }
 
-    LaunchedEffect(Unit) { search("Malayalam podcast") }
+
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
