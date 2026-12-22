@@ -31,6 +31,7 @@ import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.keyframes
 import androidx.compose.animation.core.spring
@@ -719,7 +720,12 @@ private fun SharedTransitionScope.ExpandedTabs(
   val density = LocalDensity.current
   var tabRowWidthPx by remember { mutableIntStateOf(0) }
 
-  val selectedIndex = scope.tabs.indexOfFirst { it.key == selectedTabKey }.takeIf { it >= 0 } ?: 0
+  val selectedIndex = scope.tabs.indexOfFirst { it.key == selectedTabKey }
+  val selectedSwipeIndex = when {
+    selectedIndex >= 0 -> selectedIndex
+    scope.standaloneTab?.key == selectedTabKey -> scope.tabs.size
+    else -> 0
+  }
   val targetWidth = tabWidths[selectedIndex] ?: 0.dp
   val targetHeight = tabHeights[selectedIndex] ?: 0.dp
   val targetOffset = tabOffsets[selectedIndex] ?: 0.dp
@@ -803,15 +809,16 @@ private fun SharedTransitionScope.ExpandedTabs(
       modifier = Modifier
         .fillMaxWidth()
         .onSizeChanged { tabRowWidthPx = it.width }
-        .pointerInput(selectedIndex, tabRowWidthPx, scope.tabs) {
+        .pointerInput(selectedSwipeIndex, tabRowWidthPx, scope.tabs, scope.standaloneTab) {
           var totalDrag = 0f
           detectHorizontalDragGestures(
             onDragEnd = {
-              val step = if (scope.tabs.isNotEmpty()) tabRowWidthPx.toFloat() / scope.tabs.size else 0f
+              val swipeTabs = scope.tabs + listOfNotNull(scope.standaloneTab)
+              val step = if (swipeTabs.isNotEmpty()) tabRowWidthPx.toFloat() / swipeTabs.size else 0f
               if (step > 0f && kotlin.math.abs(totalDrag) > step * 0.18f) {
                 val deltaIndex = (totalDrag / step).roundToInt()
-                val targetIndex = (selectedIndex - deltaIndex).coerceIn(0, scope.tabs.lastIndex)
-                if (targetIndex != selectedIndex) scope.tabs[targetIndex].onClick()
+                val targetIndex = (selectedSwipeIndex - deltaIndex).coerceIn(0, swipeTabs.lastIndex)
+                if (targetIndex != selectedSwipeIndex) swipeTabs[targetIndex].onClick()
               }
             },
             onDragCancel = { totalDrag = 0f },
@@ -823,12 +830,18 @@ private fun SharedTransitionScope.ExpandedTabs(
         }
     ) {
       scope.tabs.forEachIndexed { index, tab ->
+        val isSelected = tab.key == selectedTabKey
+        val iconScale by animateFloatAsState(
+          targetValue = if (isSelected) 1.08f else 1f,
+          animationSpec = spring(stiffness = 500f, dampingRatio = 0.82f),
+          label = "liquidGlassTabScale"
+        )
         Tab(
-          isSelected = (tab.key == selectedTabKey),
+          isSelected = isSelected,
           icon = {
             Box(
               modifier =
-                if (tab.key == inlineTab?.key) {
+                (if (tab.key == inlineTab?.key) {
                   Modifier.sharedElement(
                     sharedContentState = rememberSharedContentState("tab#${tab.key}-icon"),
                     animatedVisibilityScope = animatedVisibilityScope,
@@ -839,6 +852,9 @@ private fun SharedTransitionScope.ExpandedTabs(
                     sharedTransitionScope = this@ExpandedTabs,
                     animatedVisibilityScope = animatedVisibilityScope
                   )
+                }).graphicsLayer {
+                  scaleX = iconScale
+                  scaleY = iconScale
                 }
             ) {
               tab.icon()
