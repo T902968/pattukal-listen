@@ -73,6 +73,7 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.foundation.border
@@ -754,6 +755,7 @@ private fun SharedTransitionScope.ExpandedTabs(
     )
   var isPillDragging by remember { mutableStateOf(false) }
   var dragPillOffset by remember { mutableFloatStateOf(0f) }
+  val currentAnimatedOffset by rememberUpdatedState(animatedOffset)
   val pillOffset = if (isPillDragging) dragPillOffset.dp else animatedOffset
 
   Box(
@@ -775,7 +777,7 @@ private fun SharedTransitionScope.ExpandedTabs(
   ) {
     if (targetWidth > 0.dp) {
       // Moving glass bubble: stretches slightly while it travels, then settles (liquid feel).
-      val travel = kotlin.math.abs((animatedOffset - targetOffset).value)
+      val travel = kotlin.math.abs((pillOffset - targetOffset).value)
       Box(
         Modifier.offset(x = pillOffset)
           .width(animatedWidth)
@@ -821,7 +823,7 @@ private fun SharedTransitionScope.ExpandedTabs(
           detectHorizontalDragGestures(
             onDragStart = {
               isPillDragging = selectedIndex >= 0
-              dragPillOffset = animatedOffset.value
+              dragPillOffset = currentAnimatedOffset.value
               totalDrag = 0f
             },
             onDragEnd = {
