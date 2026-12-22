@@ -247,6 +247,25 @@ fun PodcastsScreen() {
             }
         }
         item {
+            Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text("EPIC AUDIO COLLECTIONS", fontWeight = FontWeight.Bold, fontSize = 12.sp, letterSpacing = 1.sp)
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    listOf("Ramayana" to "Ramayana audiobook", "Mahabharata" to "Mahabharata audiobook").forEach { (title, term) ->
+                        Column(
+                            modifier = Modifier.weight(1f).clip(RoundedCornerShape(18.dp))
+                                .background(Brush.linearGradient(if (title == "Ramayana") listOf(Color(0xFF8B4A27), Color(0xFF24150F)) else listOf(Color(0xFF405B78), Color(0xFF151C2A))))
+                                .clickable { search(term) }.padding(14.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Text(if (title == "Ramayana") "रामायण" else "महाभारत", color = Color.White.copy(alpha = 0.9f), fontSize = 20.sp)
+                            Text(title, color = Color.White, fontWeight = FontWeight.Bold)
+                            Text("AUDIO STORIES", color = Color.White.copy(alpha = 0.75f), fontSize = 9.sp, letterSpacing = 1.sp)
+                        }
+                    }
+                }
+            }
+        }
+        item {
             Column(modifier = Modifier.padding(start = 20.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
                 Text("EXPLORE BY LANGUAGE", fontWeight = FontWeight.Bold, fontSize = 12.sp, letterSpacing = 1.sp)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
