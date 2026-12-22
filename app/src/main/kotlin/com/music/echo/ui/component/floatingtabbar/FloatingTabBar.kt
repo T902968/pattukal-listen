@@ -43,6 +43,7 @@ import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -751,6 +752,9 @@ private fun SharedTransitionScope.ExpandedTabs(
       label = "offset",
       animationSpec = spring(stiffness = 500f, dampingRatio = 0.9f)
     )
+  var isPillDragging by remember { mutableStateOf(false) }
+  var dragPillOffset by remember { mutableFloatStateOf(0f) }
+  val pillOffset = if (isPillDragging) dragPillOffset.dp else animatedOffset
 
   Box(
     contentAlignment = Alignment.CenterStart,
@@ -773,7 +777,7 @@ private fun SharedTransitionScope.ExpandedTabs(
       // Moving glass bubble: stretches slightly while it travels, then settles (liquid feel).
       val travel = kotlin.math.abs((animatedOffset - targetOffset).value)
       Box(
-        Modifier.offset(x = animatedOffset)
+        Modifier.offset(x = pillOffset)
           .width(animatedWidth)
           .height(animatedHeight)
           .graphicsLayer {
@@ -815,7 +819,13 @@ private fun SharedTransitionScope.ExpandedTabs(
         .pointerInput(selectedSwipeIndex, tabRowWidthPx, scope.tabs, scope.standaloneTab) {
           var totalDrag = 0f
           detectHorizontalDragGestures(
+            onDragStart = {
+              isPillDragging = selectedIndex >= 0
+              dragPillOffset = animatedOffset.value
+              totalDrag = 0f
+            },
             onDragEnd = {
+              isPillDragging = false
               val swipeTabs = scope.tabs + listOfNotNull(scope.standaloneTab)
               val step = if (scope.tabs.isNotEmpty()) tabRowWidthPx.toFloat() / scope.tabs.size else 0f
               if (step > 0f && kotlin.math.abs(totalDrag) > step * 0.18f) {
@@ -825,9 +835,15 @@ private fun SharedTransitionScope.ExpandedTabs(
                 if (targetIndex != selectedSwipeIndex) swipeTabs[targetIndex].onClick()
               }
             },
-            onDragCancel = { totalDrag = 0f },
+            onDragCancel = {
+              isPillDragging = false
+              totalDrag = 0f
+            },
             onHorizontalDrag = { change, dragAmount ->
               totalDrag += dragAmount
+              if (isPillDragging) {
+                dragPillOffset += dragAmount / density.density
+              }
               change.consume()
             }
           )
