@@ -847,6 +847,11 @@ fun HomeScreen(
         }
     }
 
+    val (languagesRawForRows, _) = rememberPreference(echo.music.iad1tya.constants.MusicLanguagesKey, defaultValue = "")
+    // Endless Home: more playlist rows appear as the user nears the end of the list.
+    var extraPlaylistCount by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableIntStateOf(6) }
+    val languageCountForRows = remember(languagesRawForRows) { echo.music.iad1tya.ui.component.parseMusicLanguages(languagesRawForRows).size }
+
     LaunchedEffect(Unit) {
         snapshotFlow {
             lazylistState.layoutInfo
@@ -854,6 +859,10 @@ fun HomeScreen(
                 .lastOrNull()
                 ?.index
         }.collect { lastVisibleIndex ->
+            if (lastVisibleIndex != null && lastVisibleIndex >= lazylistState.layoutInfo.totalItemsCount - 3) {
+                extraPlaylistCount =
+                    (extraPlaylistCount + 3).coerceAtMost(echo.music.iad1tya.ui.component.maxMorePlaylistRows(languageCountForRows))
+            }
 
             val len =
                 lazylistState.layoutInfo.totalItemsCount
@@ -3339,6 +3348,12 @@ fun HomeScreen(
                                         }
                                     }
                             }
+                        }
+                    }
+
+                    if (!podcastsOnly && selectedChip == null) {
+                        items(extraPlaylistCount, key = { "more_playlist_$it" }) { i ->
+                            echo.music.iad1tya.ui.component.MorePlaylistRow(index = i, refreshKey = refreshCount)
                         }
                     }
 

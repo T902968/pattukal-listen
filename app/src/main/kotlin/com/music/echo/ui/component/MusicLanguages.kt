@@ -181,3 +181,37 @@ fun LanguageSongRows(refreshKey: Any?, mood: String? = null) {
 
   rows.forEach { (title, songs) -> SongCardRow(title = title, songs = songs) }
 }
+
+/** Playlist themes for the endless Home rows. Each row pairs one theme with one of the user's languages. */
+private val HomePlaylistThemes =
+  listOf(
+    "romantic hits", "90s classics", "chill vibes", "workout beats", "road trip songs", "rain songs",
+    "sad songs", "party dance", "devotional", "folk songs", "retro gold", "acoustic covers",
+    "morning fresh", "late night lofi", "wedding songs", "movie duets", "rap and hip hop", "indie new wave",
+    "melody queens", "evergreen love songs", "focus and study", "friendship songs", "festival specials", "instrumental calm",
+  )
+
+/** How many extra playlist rows can exist before the combinations of theme and language repeat. */
+fun maxMorePlaylistRows(languageCount: Int): Int = HomePlaylistThemes.size * languageCount.coerceAtLeast(1)
+
+/**
+ * One more playlist-style row for the Home list. [index] picks the theme and cycles through the user's languages, so
+ * Home keeps getting new, different rows as the user scrolls (see HomeScreen) instead of ending after a few.
+ */
+@Composable
+fun MorePlaylistRow(index: Int, refreshKey: Any?) {
+  val (raw, _) = rememberPreference(MusicLanguagesKey, defaultValue = "")
+  val languages = remember(raw) { parseMusicLanguages(raw) }
+  val language = if (languages.isEmpty()) null else languages[index % languages.size]
+  val theme = HomePlaylistThemes[(index / languages.size.coerceAtLeast(1) + index) % HomePlaylistThemes.size]
+  val title = if (language == null) theme.replaceFirstChar { it.uppercase() } else "${language.label} · $theme"
+  val cacheKey = "more|$raw|$index|$refreshKey"
+  val songs by
+    produceState<List<SongItem>>(initialValue = HomeCache.get(cacheKey) ?: emptyList(), raw, index, refreshKey) {
+      HomeCache.get<List<SongItem>>(cacheKey)?.let { value = it; return@produceState }
+      val found = fetchLanguageSongs("${language?.query.orEmpty()} $theme".trim()).distinctBy { it.id }.take(16)
+      value = found
+      if (found.isNotEmpty()) HomeCache.put(cacheKey, found)
+    }
+  if (songs.isNotEmpty()) SongCardRow(title = title, songs = songs)
+}

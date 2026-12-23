@@ -43,7 +43,16 @@ import androidx.compose.ui.unit.sp
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import coil3.compose.AsyncImage
+import echo.music.iad1tya.LocalPlayerAwareWindowInsets
 import echo.music.iad1tya.LocalPlayerConnection
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.graphics.SolidColor
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.okhttp.OkHttp
 import io.ktor.client.request.get
@@ -232,13 +241,15 @@ fun PodcastsScreen() {
 
 
 
+    // Same insets as Home: clears the status bar and the floating navigation bar and mini player.
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
+        contentPadding = LocalPlayerAwareWindowInsets.current.asPaddingValues(),
+        verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         item {
             Column(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(top = 20.dp),
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(top = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Text("PODCASTS", color = MaterialTheme.colorScheme.primary, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
@@ -259,6 +270,9 @@ fun PodcastsScreen() {
                     onValueChange = { query = it },
                     modifier = Modifier.weight(1f),
                     singleLine = true,
+                    cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                    keyboardActions = KeyboardActions(onSearch = { search(query) }),
                     textStyle = MaterialTheme.typography.bodyLarge.copy(color = MaterialTheme.colorScheme.onSurface),
                     decorationBox = { inner ->
                         if (query.isEmpty()) Text("Search podcasts, topics or languages", color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -274,7 +288,7 @@ fun PodcastsScreen() {
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     listOf("Ramayana" to "Ramayana audiobook", "Mahabharata" to "Mahabharata audiobook").forEach { (title, term) ->
                         Column(
-                            modifier = Modifier.weight(1f).clip(RoundedCornerShape(18.dp))
+                            modifier = Modifier.weight(1f).heightIn(min = 112.dp).clip(RoundedCornerShape(18.dp))
                                 .background(Brush.linearGradient(if (title == "Ramayana") listOf(Color(0xFF8B4A27), Color(0xFF24150F)) else listOf(Color(0xFF405B78), Color(0xFF151C2A))))
                                 .clickable { search(term) }.padding(14.dp),
                             verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -288,10 +302,10 @@ fun PodcastsScreen() {
             }
         }
         item {
-            Column(modifier = Modifier.padding(start = 20.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
-                Text("EXPLORE BY LANGUAGE", fontWeight = FontWeight.Bold, fontSize = 12.sp, letterSpacing = 1.sp)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf("Malayalam", "Hindi", "Tamil", "Telugu", "Kannada", "Sanskrit", "English", "Arabic").forEach { language ->
+            Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                Text("EXPLORE BY LANGUAGE", modifier = Modifier.padding(horizontal = 20.dp), fontWeight = FontWeight.Bold, fontSize = 12.sp, letterSpacing = 1.sp)
+                LazyRow(contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    items(listOf("Malayalam", "Hindi", "Tamil", "Telugu", "Kannada", "Sanskrit", "English", "Arabic")) { language ->
                         Text(
                             language,
                             modifier = Modifier.clip(RoundedCornerShape(30.dp))
@@ -305,10 +319,10 @@ fun PodcastsScreen() {
             }
         }
         item {
-            Column(modifier = Modifier.padding(start = 20.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
-                Text("DISCOVER", fontWeight = FontWeight.Bold, fontSize = 12.sp, letterSpacing = 1.sp)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf("Motivation", "Interviews", "Technology", "Stories").forEach { category ->
+            Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                Text("DISCOVER", modifier = Modifier.padding(horizontal = 20.dp), fontWeight = FontWeight.Bold, fontSize = 12.sp, letterSpacing = 1.sp)
+                LazyRow(contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    items(listOf("Motivation", "Interviews", "Technology", "Stories")) { category ->
                         Text(
                             category,
                             modifier = Modifier.clip(RoundedCornerShape(30.dp))
@@ -389,7 +403,7 @@ private fun PodcastShowRow(show: PodcastShow, onClick: () -> Unit) {
             .clickable(onClick = onClick).padding(12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        PodcastArtwork(title = show.title, image = show.artwork, modifier = Modifier.size(76.dp))
+        PodcastArtwork(title = show.title, image = show.artwork, modifier = Modifier.size(72.dp))
         Spacer(Modifier.width(13.dp))
         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(show.title, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
@@ -409,7 +423,7 @@ private fun EpisodeRow(episode: PodcastEpisode, show: PodcastShow, onPlay: () ->
             .clickable(onClick = onPlay).padding(12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        PodcastArtwork(title = episode.title, image = episode.artwork, modifier = Modifier.size(58.dp))
+        PodcastArtwork(title = episode.title, image = episode.artwork, modifier = Modifier.size(64.dp))
         Spacer(Modifier.width(12.dp))
         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
             Text(episode.title, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
@@ -424,7 +438,7 @@ private fun EpisodeRow(episode: PodcastEpisode, show: PodcastShow, onPlay: () ->
 private fun PodcastArtwork(title: String, image: String?, modifier: Modifier = Modifier) {
     Box(modifier = modifier.clip(RoundedCornerShape(15.dp))) {
         if (image != null) {
-            AsyncImage(model = image, contentDescription = title, modifier = Modifier.fillMaxSize())
+            AsyncImage(model = image, contentDescription = title, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
         } else {
             val tint = MaterialTheme.colorScheme.primary
             Box(
