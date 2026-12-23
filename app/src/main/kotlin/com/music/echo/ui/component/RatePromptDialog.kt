@@ -43,38 +43,15 @@ import echo.music.iad1tya.utils.rememberPreference
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-/** The rating appears this long after the language popup is finished: inside the 5 s the app asks for. */
-private const val RATE_PROMPT_DELAY_MS = 1_200L
-
 private fun ratingTitle(stars: Int) = "Pattukal Rating: $stars Star${if (stars == 1) "" else "s"}"
 
 /**
- * Onboarding step shown right after the first-launch language popup is finished (saved or skipped).
- * It has no Close, Not now or Skip, and Back and outside taps do nothing: the user must pick a star
- * rating (1 to 5, their choice) and press Submit. The choice is saved on the phone first, so the
- * prompt never returns, and then emailed through the existing Report a Bug sender. If the email
- * cannot be sent (offline), it is kept and retried on the next launch; the user is never blocked
- * by the network.
- *
- * Nothing is submitted for the user, and no particular rating is steered towards.
+ * No automatic popup. Rating only starts when the user taps "Rate the app" in Settings ([RateAppDialog]).
+ * This host only re-sends a rating that could not be emailed earlier (offline), silently and without UI.
  */
 @Composable
 fun RatePromptHost() {
-  val (languages, _) = rememberPreference(MusicLanguagesKey, defaultValue = "")
-  val (done, setDone) = rememberPreference(RatePromptDoneKey, defaultValue = false)
-  val (_, setRating) = rememberPreference(AppRatingKey, defaultValue = 0)
   val (pendingSend, setPendingSend) = rememberPreference(RatePendingSendKey, defaultValue = "")
-  var show by rememberSaveable { mutableStateOf(false) }
-
-  // The language popup is finished once something is saved in MusicLanguagesKey (languages or "skipped").
-  val languageDone = languages.isNotEmpty()
-  LaunchedEffect(languageDone, done) {
-    if (languageDone && !done) {
-      delay(RATE_PROMPT_DELAY_MS)
-      show = true
-    }
-  }
-
   // Retry an email that could not be sent last time.
   LaunchedEffect(pendingSend) {
     if (pendingSend.isNotEmpty()) {
@@ -89,22 +66,27 @@ fun RatePromptHost() {
       }
     }
   }
+}
 
-  if (show && !done) {
-    RatePromptDialog(
-      onSubmit = { stars, feedback, sent ->
-        // Saved locally first: this is what lifts the gate.
-        setRating(stars)
-        setDone(true)
-        if (!sent) setPendingSend("$stars|${feedback.trim()}")
-        show = false
-      },
-    )
-  }
+/** Manual rating dialog, opened from Settings. Cancel and outside taps close it without submitting. */
+@Composable
+fun RateAppDialog(onDismiss: () -> Unit) {
+  val (_, setRating) = rememberPreference(AppRatingKey, defaultValue = 0)
+  val (_, setDone) = rememberPreference(RatePromptDoneKey, defaultValue = false)
+  val (_, setPendingSend) = rememberPreference(RatePendingSendKey, defaultValue = "")
+  RatePromptDialog(
+    onDismiss = onDismiss,
+    onSubmit = { stars, feedback, sent ->
+      setRating(stars)
+      setDone(true)
+      if (!sent) setPendingSend("$stars|${feedback.trim()}")
+      onDismiss()
+    },
+  )
 }
 
 @Composable
-private fun RatePromptDialog(onSubmit: (stars: Int, feedback: String, sent: Boolean) -> Unit) {
+private fun RatePromptDialog(onDismiss: () -> Unit, onSubmit: (stars: Int, feedback: String, sent: Boolean) -> Unit) {
   val context = LocalContext.current
   val scope = rememberCoroutineScope()
   var stars by rememberSaveable { mutableIntStateOf(0) }
@@ -112,16 +94,13 @@ private fun RatePromptDialog(onSubmit: (stars: Int, feedback: String, sent: Bool
   var sending by rememberSaveable { mutableStateOf(false) }
 
   AlertDialog(
-    // Required: nothing dismisses this dialog except a valid Submit.
-    onDismissRequest = {},
-    properties = DialogProperties(dismissOnBackPress = false, dismissOnClickOutside = false),
+    onDismissRequest = { if (!sending) onDismiss() },
     shape = RoundedCornerShape(28.dp),
     title = { Text("Rate Pattukal", fontWeight = FontWeight.SemiBold) },
     text = {
       Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text(
-          "Please choose a star rating and submit it to continue. It is your honest rating, 1 to 5. " +
-            "Your rating and note are sent to the developer.",
+          "Choose your honest rating from 1 to 5 stars. Your rating and note are sent to the developer.",
           style = MaterialTheme.typography.bodyMedium,
           color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -177,5 +156,6 @@ private fun RatePromptDialog(onSubmit: (stars: Int, feedback: String, sent: Bool
         Text(if (sending) "Sending..." else "Submit")
       }
     },
+    dismissButton = { TextButton(enabled = !sending, onClick = onDismiss) { Text("Cancel") } },
   )
 }

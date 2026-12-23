@@ -20,7 +20,8 @@ enum class AppIconType(val value: Int, val alias: String) {
   PLANET(9, "MainActivityPlanet"),
   SKETCH(10, "MainActivitySketch"),
   CLASSIC(11, "MainActivityClassic"),
-  GREEN(12, "MainActivityGreen")
+  GREEN(12, "MainActivityGreen"),
+  GLASS_NOTE(13, "MainActivityGlassNote")
 }
 
 object IconUtils {

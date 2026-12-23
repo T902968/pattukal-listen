@@ -378,6 +378,19 @@
         </activity-alias>
 
         <activity-alias
+            android:name=".MainActivityGlassNote"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@mipmap/icon_glass_note"
+            android:label="@string/app_name"
+            android:roundIcon="@mipmap/icon_glass_note"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias
             android:name=".MainActivitySketch"
             android:enabled="false"
             android:exported="true"

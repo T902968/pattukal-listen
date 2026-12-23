@@ -1678,6 +1678,18 @@ class MainActivity : ComponentActivity() {
             }
           }
             }
+            // Guaranteed system Back for every sub-screen (Settings, Appearance, ...). Registered before the Cinema and
+            // Buddy overlays below, so those still close first; disabled while the full player is open so Back
+            // collapses it first. This makes the system button and gesture behave exactly like the app's own back button.
+            val subScreenBackEnabled =
+              !startup.visible &&
+                currentRoute != null &&
+                navigationItems.none { it.route == currentRoute } &&
+                navController.previousBackStackEntry != null &&
+                !playerBottomSheetState.isOpenedBeyondMini
+            androidx.activity.compose.BackHandler(enabled = subScreenBackEnabled) {
+              navController.navigateUp()
+            }
             if (!startup.visible) {
                             echo.music.iad1tya.ui.component.LiquidSongOpenHost(buddyLook)
               echo.music.iad1tya.ui.component.GestureMusicOverlay()

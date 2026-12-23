@@ -65,6 +65,8 @@ fun SettingsScreen(
   var searchQuery by rememberSaveable { mutableStateOf("") }
   var showBugReport by rememberSaveable { mutableStateOf(false) }
   if (showBugReport) ReportBugDialog(onDismiss = { showBugReport = false })
+  var showRateApp by rememberSaveable { mutableStateOf(false) }
+  if (showRateApp) echo.music.iad1tya.ui.component.RateAppDialog(onDismiss = { showRateApp = false })
   val searchLower = searchQuery.lowercase()
 
   val accountText = stringResource(R.string.account)
@@ -464,6 +466,16 @@ fun SettingsScreen(
             title = { Text(aboutText) },
             description = { Text(aboutDesc) },
             onClick = { navController.navigate("settings/about") { launchSingleTop = true } }
+          )
+        )
+      }
+      if ("rate the app".contains(searchLower) || "rating".contains(searchLower) || "review".contains(searchLower)) {
+        add(
+          Material3SettingsItem(
+            icon = painterResource(R.drawable.star),
+            title = { Text("Rate the app") },
+            description = { Text("Give Pattukal 1 to 5 stars and tell us what you think") },
+            onClick = { showRateApp = true }
           )
         )
       }

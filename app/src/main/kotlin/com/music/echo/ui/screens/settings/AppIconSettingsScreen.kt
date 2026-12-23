@@ -247,6 +247,12 @@ fun AppIconSettingsScreen(
           "Sketchbook",
           "Hand-drawn headphones, notes and lilies",
           R.mipmap.icon_sketch
+        ),
+        AppIconOption(
+          AppIconType.GLASS_NOTE,
+          "Glass Note",
+          "A glowing glass music note over neon waves",
+          R.mipmap.icon_glass_note
         )
       )
 
