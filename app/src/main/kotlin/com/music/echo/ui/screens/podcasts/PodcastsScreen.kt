@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -27,6 +28,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -46,7 +48,6 @@ import coil3.compose.AsyncImage
 import echo.music.iad1tya.LocalPlayerAwareWindowInsets
 import echo.music.iad1tya.LocalPlayerConnection
 import androidx.compose.foundation.layout.asPaddingValues
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -57,6 +58,7 @@ import io.ktor.client.HttpClient
 import io.ktor.client.engine.okhttp.OkHttp
 import io.ktor.client.request.get
 import io.ktor.client.statement.bodyAsText
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -83,30 +85,39 @@ private data class PodcastEpisode(
     val duration: String
 )
 
-private val epicPodcastShows = listOf(
-    PodcastShow(
-        id = -101L,
-        title = "Ramayana – Valmiki Ramayanam",
-        author = "Podcast Bharatii · Sanskrit",
-        artwork = "https://i.imgur.com/dQjPQYi.jpg",
-        feedUrl = "https://raw.githubusercontent.com/sanskrit-coders/rss-feeds/master/feeds/sa/rAmAyaNa-mUlam.rss",
-        category = "Ramayana · Sanskrit audio"
-    ),
-    PodcastShow(
-        id = -102L,
-        title = "The Stories of Mahabharata",
-        author = "Sudipta Bhawmik · English",
-        artwork = null,
-        feedUrl = "https://feeds.acast.com/public/shows/thestoriesofmahabharata",
-        category = "Mahabharata · English audio"
-    )
+/**
+ * A themed row of podcasts on the screen. Each row is filled live from the public podcast
+ * directory with these searches, so nothing here is a made-up show or a made-up episode: every
+ * show is a real publisher's feed and every episode is one of its own audio files.
+ */
+private data class PodcastCategory(val title: String, val subtitle: String, val queries: List<String>)
+
+private val podcastCategories = listOf(
+    PodcastCategory("Motivation", "Malayalam motivational talks", listOf("malayalam motivation", "malayalam motivational speech")),
+    PodcastCategory("Educational", "Learn something new", listOf("malayalam education", "malayalam learning podcast")),
+    PodcastCategory("Technology", "Gadgets, apps and the internet", listOf("malayalam technology", "malayalam tech podcast")),
+    PodcastCategory("Science & Knowledge", "Curious about the world", listOf("malayalam science", "malayalam general knowledge")),
+    PodcastCategory("History & Culture", "Kerala and beyond", listOf("malayalam history", "kerala culture podcast")),
+    PodcastCategory("Interviews", "Conversations worth hearing", listOf("malayalam interview", "malayalam conversations")),
+    PodcastCategory("Personal Development", "Habits, mindset, growth", listOf("malayalam self improvement", "malayalam personal development")),
+    PodcastCategory("Entertainment", "Comedy, cinema and chat", listOf("malayalam entertainment", "malayalam comedy podcast", "malayalam cinema podcast")),
+    PodcastCategory("Stories", "Storytelling and audio tales", listOf("malayalam stories", "malayalam katha podcast")),
+    PodcastCategory("Ramayana", "Ramayana-related audio", listOf("ramayanam malayalam", "ramayana podcast")),
+    PodcastCategory("Mahabharata", "Mahabharata-related audio", listOf("mahabharatham malayalam", "mahabharata podcast")),
+    PodcastCategory("More to Explore", "Other Malayalam audio programmes", listOf("malayalam podcast", "malayalam audio programme", "malayalam talk show"))
 )
 
+private val malayalamHint = Regex("[\\u0D00-\\u0D7F]|malayalam|malayali|kerala|mallu", RegexOption.IGNORE_CASE)
+
+/** Shows that are plainly Malayalam (script or name) first, so rows lead with the right language. */
+private fun List<PodcastShow>.malayalamFirst(): List<PodcastShow> =
+    sortedByDescending { malayalamHint.containsMatchIn("${it.title} ${it.author}") }
+
 private class PodcastCatalog(private val client: HttpClient) {
-    suspend fun search(term: String): List<PodcastShow> = withContext(Dispatchers.IO) {
+    suspend fun search(term: String, limit: Int = 35): List<PodcastShow> = withContext(Dispatchers.IO) {
         val encoded = URLEncoder.encode(term.ifBlank { "Malayalam podcast" }, "UTF-8")
         val response = client.get(
-            "https://itunes.apple.com/search?media=podcast&entity=podcast&limit=35&country=IN&term=$encoded"
+            "https://itunes.apple.com/search?media=podcast&entity=podcast&limit=$limit&country=IN&term=$encoded"
         ).bodyAsText()
         val results = JSONObject(response).optJSONArray("results") ?: return@withContext emptyList()
         buildList {
@@ -207,32 +218,53 @@ fun PodcastsScreen() {
     val client = remember { HttpClient(OkHttp) }
     val catalog = remember(client) { PodcastCatalog(client) }
     val scope = rememberCoroutineScope()
-    var query by remember { mutableStateOf("Malayalam podcast") }
-    var shows by remember { mutableStateOf(epicPodcastShows) }
+    var query by remember { mutableStateOf("") }
+    // null while the category rows are showing; the search results once the user has searched.
+    var searchResults by remember { mutableStateOf<List<PodcastShow>?>(null) }
+    val categoryShows = remember { mutableStateMapOf<String, List<PodcastShow>>() }
     var selectedShow by remember { mutableStateOf<PodcastShow?>(null) }
     var episodes by remember { mutableStateOf(emptyList<PodcastEpisode>()) }
     var loading by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf<String?>(null) }
-    var selectedEpic by remember { mutableStateOf<String?>(null) }
 
     DisposableEffect(client) {
         onDispose { client.close() }
     }
 
     fun search(term: String) {
+        if (term.isBlank()) {
+            searchResults = null
+            return
+        }
         query = term
-        if (term.contains("ramayana", ignoreCase = true)) selectedEpic = "Ramayana"
-        else if (term.contains("mahabharata", ignoreCase = true)) selectedEpic = "Mahabharata"
         selectedShow = null
         episodes = emptyList()
         loading = true
         message = null
         scope.launch {
             try {
-                shows = catalog.search(term)
-                if (shows.isEmpty()) message = "No podcasts found. Try another search."
+                val found = catalog.search(term).malayalamFirst()
+                searchResults = found
+                if (found.isEmpty()) message = "No podcasts found. Try another search."
             } catch (error: Exception) {
                 message = "Couldn't load podcasts. Check your connection and try again."
+            } finally {
+                loading = false
+            }
+        }
+    }
+
+    fun openShow(show: PodcastShow) {
+        selectedShow = show
+        episodes = emptyList()
+        loading = true
+        message = null
+        scope.launch {
+            try {
+                episodes = catalog.episodes(show)
+                if (episodes.isEmpty()) message = "No playable audio episodes were found in this feed."
+            } catch (error: Exception) {
+                message = "This podcast feed couldn't be loaded."
             } finally {
                 loading = false
             }
@@ -254,7 +286,7 @@ fun PodcastsScreen() {
             ) {
                 Text("PODCASTS", color = MaterialTheme.colorScheme.primary, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
                 Text("Listen beyond music.", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
-                Text("Discover audio shows, epics and stories in multiple languages.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("Malayalam talks, stories, interviews and more.", color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
         item {
@@ -283,25 +315,6 @@ fun PodcastsScreen() {
             }
         }
         item {
-            Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("EPIC AUDIO COLLECTIONS", fontWeight = FontWeight.Bold, fontSize = 12.sp, letterSpacing = 1.sp)
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    listOf("Ramayana" to "Ramayana audiobook", "Mahabharata" to "Mahabharata audiobook").forEach { (title, term) ->
-                        Column(
-                            modifier = Modifier.weight(1f).heightIn(min = 112.dp).clip(RoundedCornerShape(18.dp))
-                                .background(Brush.linearGradient(if (title == "Ramayana") listOf(Color(0xFF8B4A27), Color(0xFF24150F)) else listOf(Color(0xFF405B78), Color(0xFF151C2A))))
-                                .clickable { search(term) }.padding(14.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            Text(if (title == "Ramayana") "रामायण" else "महाभारत", color = Color.White.copy(alpha = 0.9f), fontSize = 20.sp)
-                            Text(title, color = Color.White, fontWeight = FontWeight.Bold)
-                            Text("AUDIO STORIES", color = Color.White.copy(alpha = 0.75f), fontSize = 9.sp, letterSpacing = 1.sp)
-                        }
-                    }
-                }
-            }
-        }
-        item {
             Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
                 Text("EXPLORE BY LANGUAGE", modifier = Modifier.padding(horizontal = 20.dp), fontWeight = FontWeight.Bold, fontSize = 12.sp, letterSpacing = 1.sp)
                 LazyRow(contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -310,7 +323,7 @@ fun PodcastsScreen() {
                             language,
                             modifier = Modifier.clip(RoundedCornerShape(30.dp))
                                 .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f))
-                                .clickable { val epic = selectedEpic; search(if (epic != null) "$epic $language audiobook" else "$language podcast") }
+                                .clickable { search("$language podcast") }
                                 .padding(horizontal = 13.dp, vertical = 9.dp),
                             fontSize = 12.sp
                         )
@@ -322,12 +335,12 @@ fun PodcastsScreen() {
             Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
                 Text("DISCOVER", modifier = Modifier.padding(horizontal = 20.dp), fontWeight = FontWeight.Bold, fontSize = 12.sp, letterSpacing = 1.sp)
                 LazyRow(contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    items(listOf("Motivation", "Interviews", "Technology", "Stories")) { category ->
+                    items(podcastCategories.map { it.title }) { category ->
                         Text(
                             category,
                             modifier = Modifier.clip(RoundedCornerShape(30.dp))
                                 .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.12f))
-                                .clickable { search("$category podcast") }
+                                .clickable { search("malayalam $category") }
                                 .padding(horizontal = 13.dp, vertical = 9.dp),
                             fontSize = 12.sp
                         )
@@ -372,23 +385,19 @@ fun PodcastsScreen() {
                     }
                 })
             }
-        } ?: items(shows) { show ->
-            PodcastShowRow(show = show, onClick = {
-                selectedShow = show
-                episodes = emptyList()
-                loading = true
-                message = null
-                scope.launch {
-                    try {
-                        episodes = catalog.episodes(show)
-                        if (episodes.isEmpty()) message = "No playable audio episodes were found in this feed."
-                    } catch (error: Exception) {
-                        message = "This podcast feed couldn't be loaded."
-                    } finally {
-                        loading = false
-                    }
+        } ?: run {
+            val results = searchResults
+            if (results != null) {
+                item {
+                    TextButton(
+                        onClick = { searchResults = null; query = ""; message = null },
+                        modifier = Modifier.padding(horizontal = 12.dp)
+                    ) { Text("← ALL PLAYLISTS") }
                 }
-            })
+                items(results) { show -> PodcastShowRow(show = show, onClick = { openShow(show) }) }
+            } else {
+                podcastCategoryRows(categoryShows, catalog, onShow = { openShow(it) })
+            }
         }
         item { Spacer(Modifier.height(24.dp)) }
     }
@@ -454,5 +463,104 @@ private fun PodcastArtwork(title: String, image: String?, modifier: Modifier = M
                 }
             }
         }
+    }
+}
+
+private fun LazyListScope.podcastCategoryRows(
+    cache: androidx.compose.runtime.snapshots.SnapshotStateMap<String, List<PodcastShow>>,
+    catalog: PodcastCatalog,
+    onShow: (PodcastShow) -> Unit
+) {
+    items(podcastCategories, key = { it.title }) { category ->
+        PodcastCategoryRow(category = category, cache = cache, catalog = catalog, onShow = onShow)
+    }
+}
+
+/** One themed row: a title, a subtitle, and a strip of equally sized show cards. */
+@Composable
+private fun PodcastCategoryRow(
+    category: PodcastCategory,
+    cache: androidx.compose.runtime.snapshots.SnapshotStateMap<String, List<PodcastShow>>,
+    catalog: PodcastCatalog,
+    onShow: (PodcastShow) -> Unit
+) {
+    val shows = cache[category.title]
+    var attempt by remember { mutableStateOf(0) }
+
+    // Rows load as they scroll into view, one search at a time, so opening the tab doesn't fire a
+    // dozen directory requests at once.
+    LaunchedEffect(category.title, attempt) {
+        if (cache[category.title] != null) return@LaunchedEffect
+        val loaded = mutableListOf<PodcastShow>()
+        for (term in category.queries) {
+            try {
+                loaded += catalog.search(term, limit = 20)
+            } catch (cancelled: CancellationException) {
+                // The row scrolled away mid-load: leave the cache empty so it loads again later.
+                throw cancelled
+            } catch (_: Exception) {
+                // One failed search shouldn't blank the row; the others may still succeed.
+            }
+        }
+        cache[category.title] = loaded.distinctBy { it.feedUrl }.malayalamFirst().take(24)
+    }
+
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Column(
+            modifier = Modifier.padding(horizontal = 20.dp),
+            verticalArrangement = Arrangement.spacedBy(2.dp)
+        ) {
+            Text(category.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            Text(category.subtitle, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
+        }
+        when {
+            shows == null -> Box(
+                modifier = Modifier.fillMaxWidth().height(PodcastCardHeight),
+                contentAlignment = Alignment.Center
+            ) { CircularProgressIndicator(modifier = Modifier.size(24.dp), strokeWidth = 2.dp) }
+
+            shows.isEmpty() -> TextButton(
+                onClick = { cache.remove(category.title); attempt++ },
+                modifier = Modifier.padding(horizontal = 12.dp)
+            ) { Text("Couldn't load this playlist · TAP TO RETRY") }
+
+            else -> LazyRow(
+                contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 20.dp),
+                horizontalArrangement = Arrangement.spacedBy(14.dp)
+            ) {
+                items(shows, key = { it.feedUrl }) { show ->
+                    PodcastShowCard(show = show, onClick = { onShow(show) })
+                }
+            }
+        }
+    }
+}
+
+private val PodcastCardWidth = 140.dp
+private val PodcastCardHeight = 214.dp
+
+/** Square artwork over a two-line title and a one-line publisher, the same size for every show. */
+@Composable
+private fun PodcastShowCard(show: PodcastShow, onClick: () -> Unit) {
+    Column(
+        modifier = Modifier.width(PodcastCardWidth).clip(RoundedCornerShape(16.dp)).clickable(onClick = onClick),
+        verticalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        PodcastArtwork(title = show.title, image = show.artwork, modifier = Modifier.size(PodcastCardWidth))
+        Text(
+            show.title,
+            fontWeight = FontWeight.SemiBold,
+            fontSize = 13.sp,
+            minLines = 2,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis
+        )
+        Text(
+            show.author,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            fontSize = 11.sp,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
     }
 }
