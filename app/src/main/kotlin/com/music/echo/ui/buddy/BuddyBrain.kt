@@ -21,7 +21,10 @@ import java.time.ZoneId
 import java.time.ZonedDateTime
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.firstOrNull
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
@@ -85,7 +88,17 @@ class BuddyContextInfo(
 
 private class AiProvider(val url: String, val model: String, val key: String?, val label: String)
 
-private class AiFailure(val userMessage: String, val tryNext: Boolean) : Exception(userMessage)
+/**
+ * [retryable] marks failures that are worth repeating on the same provider after a pause (the free
+ * keyless service answers 429 when it is rate limiting, and 502-504 while it restarts); [retryAfterMs]
+ * is the server's own Retry-After hint when it sent one.
+ */
+private class AiFailure(
+  val userMessage: String,
+  val tryNext: Boolean,
+  val retryable: Boolean = false,
+  val retryAfterMs: Long = 0L,
+) : Exception(userMessage)
 
 /** Optional long-term memory: only things the user explicitly asked Buddy to remember, fully visible in settings. */
 object BuddyMemory {
@@ -120,6 +133,8 @@ object BuddyMemory {
 }
 
 object BuddyBrain {
+  private val requestLock = Mutex()
+
   private val client =
     OkHttpClient.Builder()
       .connectTimeout(6, TimeUnit.SECONDS)
@@ -256,7 +271,12 @@ Context: India time ${now.toLocalTime().withSecond(0).withNano(0)} (${now.dayOfW
               in 500..599 -> "The AI service is having a hiccup. Try again shortly."
               else -> "The AI service returned an error (${resp.code})."
             }
-          throw AiFailure(msg, tryNext = true)
+          // The free keyless AI limits requests per network address, so a 429 means "wait a moment",
+          // not "this model is broken": the caller pauses and retries before switching model.
+          val retryable = resp.code == 429 || resp.code in 502..504
+          val retryAfterMs =
+            resp.header("Retry-After")?.trim()?.toDoubleOrNull()?.let { (it * 1000).toLong() } ?: 0L
+          throw AiFailure(msg, tryNext = true, retryable = retryable, retryAfterMs = retryAfterMs)
         }
         val source = resp.body?.source() ?: throw AiFailure("The AI sent an empty answer.", true)
         val full = StringBuilder()
@@ -292,7 +312,7 @@ Context: India time ${now.toLocalTime().withSecond(0).withNano(0)} (${now.dayOfW
     } catch (e: AiFailure) {
       throw e
     } catch (e: java.net.SocketTimeoutException) {
-      throw AiFailure("The AI took too long to answer. Check your connection and try again.", true)
+      throw AiFailure("The AI took too long to answer. Check your connection and try again.", true, retryable = true)
     } catch (e: IOException) {
       throw AiFailure("I can't reach the internet right now.", false)
     }
@@ -318,15 +338,41 @@ Context: India time ${now.toLocalTime().withSecond(0).withNano(0)} (${now.dayOfW
       simpleCommand(text)?.let { return@withContext it }
       val system = systemPrompt(buddy, info)
       var failure: String? = null
-      for (p in providers(context)) {
-        try {
-          val full = streamOnce(p, system, history, text, onText)
-          return@withContext parseTurn(full)
-        } catch (e: AiFailure) {
-          failure = e.userMessage
-          if (!e.tryNext) break
+      // One request at a time: sending again while an answer is still streaming (or while the
+      // previous attempt is backing off) would only trip the service's rate limit.
+      val turn: BuddyTurn? =
+        requestLock.withLock {
+          val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(28)
+          var answered: BuddyTurn? = null
+          providerLoop@ for (p in providers(context)) {
+            var attempt = 0
+            while (true) {
+              try {
+                val full = streamOnce(p, system, history, text, onText)
+                answered = parseTurn(full)
+                break@providerLoop
+              } catch (e: AiFailure) {
+                failure = e.userMessage
+                if (!e.tryNext) break@providerLoop
+                // Rate limited or restarting: pause (honouring Retry-After) and retry the same
+                // model before moving on. Hopping straight to another model shares the same
+                // limit and just burns it faster.
+                val backoff = if (e.retryAfterMs > 0) e.retryAfterMs.coerceAtMost(8_000L) else 1_200L shl attempt
+                val timeLeft = TimeUnit.NANOSECONDS.toMillis(deadline - System.nanoTime())
+                if (e.retryable && attempt < 2 && timeLeft > backoff + 4_000L) {
+                  attempt++
+                  delay(backoff)
+                  continue
+                }
+                if (timeLeft <= 4_000L) break@providerLoop
+                delay(500L)
+                break
+              }
+            }
+          }
+          answered
         }
-      }
+      if (turn != null) return@withContext turn
       // AI unreachable: still honour what can be done offline
       val offline = localTurn(buddy, text)
       if (offline != null) return@withContext offline.copy(error = null)
