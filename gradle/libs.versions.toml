@@ -17,6 +17,7 @@ hilt = "2.60.1"
 ktor = "3.6.0"
 ksp = "2.3.12"
 coil = "3.3.0"
+webkit = "1.14.0"
 ucrop = "2.2.11"
 guava = "33.5.0-jre"
 coroutinesGuava = "1.10.2"
@@ -87,6 +88,7 @@ materialKolor = { module = "com.materialkolor:material-kolor", version.ref = "ma
 appcompat = { module = "androidx.appcompat:appcompat", version.ref = "appcompat" }
 
 coil = { module = "io.coil-kt.coil3:coil-compose", version.ref = "coil" }
+webkit = { module = "androidx.webkit:webkit", version.ref = "webkit" }
 coil-network-okhttp = { module = "io.coil-kt.coil3:coil-network-okhttp", version.ref = "coil" }
 ucrop = { module = "com.github.yalantis:ucrop", version.ref = "ucrop" }
 

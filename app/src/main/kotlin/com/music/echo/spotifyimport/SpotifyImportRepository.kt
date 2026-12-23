@@ -91,10 +91,23 @@ constructor(
               accountAvatarUrl = refreshed[SpotifyAccountAvatarUrlKey],
             )
           },
-          onFailure = {
-            if (it is CancellationException) throw it
-            reportException(it)
-            SpotifyImportSession()
+          onFailure = { error ->
+            if (error is CancellationException) throw error
+            reportException(error)
+            if ((error as? Spotify.SpotifyException)?.statusCode == 401) {
+              // The cookie really is expired or revoked: sign out so the user can log in again.
+              logout()
+              SpotifyImportSession(isAuthenticated = false)
+            } else {
+              // A transient network failure must not look like a logged-out account: keep the
+              // saved credentials and the cached account until the next successful refresh.
+              val cached = context.dataStore.data.first()
+              SpotifyImportSession(
+                isAuthenticated = true,
+                accountName = cached[SpotifyAccountNameKey].orEmpty(),
+                accountAvatarUrl = cached[SpotifyAccountAvatarUrlKey],
+              )
+            }
           },
         )
     }

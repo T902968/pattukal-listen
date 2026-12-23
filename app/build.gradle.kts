@@ -319,6 +319,8 @@ dependencies {
   implementation(libs.appcompat)
 
   implementation(libs.coil)
+  // Spotify login: hides the embedded-WebView marker so Google/Facebook sign-in is accepted
+  implementation(libs.webkit)
   implementation(libs.coil.network.okhttp)
 
   implementation(libs.ucrop)
