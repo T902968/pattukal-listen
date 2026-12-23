@@ -76,6 +76,8 @@ fun NavGraphBuilder.navigationBuilder(
     HomeScreen(navController = navController, snackbarHostState = snackbarHostState)
   }
 
+  composable(Screens.Explore.route) { ExploreScreen(navController) }
+
   composable(Screens.Podcasts.route) { PodcastsScreen() }
 
   composable(Screens.Search.route) {

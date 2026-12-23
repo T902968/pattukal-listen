@@ -28,6 +28,14 @@ sealed class Screens(
       route = "search_input"
     )
 
+  object Explore :
+    Screens(
+      titleId = R.string.explore,
+      iconIdInactive = R.drawable.grid_view,
+      iconIdActive = R.drawable.grid_view,
+      route = "explore"
+    )
+
   object Podcasts :
     Screens(
       titleId = R.string.podcasts,
@@ -61,6 +69,8 @@ sealed class Screens(
     )
 
   companion object {
-    val MainScreens = listOf(Home, Search, ListenTogether, Library, Podcasts)
+    // Tab order follows the BitChord reference layout: Home, Explore, Podcasts (the radio
+    // glyph), Library, then Search, which the floating bar renders as its trailing tab.
+    val MainScreens = listOf(Home, Explore, Podcasts, Library, ListenTogether, Search)
   }
 }

@@ -861,6 +861,7 @@ class MainActivity : ComponentActivity() {
         val topLevelScreens = remember {
           listOf(
             Screens.Home.route,
+            Screens.Explore.route,
             Screens.Library.route,
             Screens.ListenTogether.route,
             "settings",
@@ -1163,6 +1164,7 @@ class MainActivity : ComponentActivity() {
           when (navBackStackEntry?.destination?.route) {
             Screens.Home.route -> "PATTUKAL"
             Screens.Search.route -> stringResource(R.string.search)
+            Screens.Explore.route -> stringResource(R.string.explore)
             Screens.Library.route -> stringResource(R.string.filter_library)
             Screens.ListenTogether.route -> stringResource(R.string.together)
             else -> ""
@@ -1319,6 +1321,16 @@ class MainActivity : ComponentActivity() {
                       }
                     },
                     actions = {
+                      // The floating bar has five tabs (matching the reference), so music
+                      // recognition, which used to be a sixth tab, lives here on Explore.
+                      if (currentRoute == Screens.Explore.route) {
+                        IconButton(onClick = onMusicRecognitionClick) {
+                          Icon(
+                            painter = painterResource(R.drawable.mic),
+                            contentDescription = stringResource(R.string.recognize_music)
+                          )
+                        }
+                      }
                       if (showHistoryButton) {
                         IconButton(onClick = { navController.navigate("history") }) {
                           Icon(
@@ -1459,8 +1471,6 @@ class MainActivity : ComponentActivity() {
                       pureBlack = pureBlack,
                       showPlayerAccessory = hasDockedPlayerAccessory,
                       onAccessoryClick = { playerBottomSheetState.expandSoft() },
-                      onMusicRecognitionClick = onMusicRecognitionClick,
-                      musicRecognitionContentDescription = stringResource(R.string.recognition),
                       onSearchLongClick = onRailSearchLongClick,
                       modifier =
                         Modifier.align(Alignment.BottomCenter)

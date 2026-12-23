@@ -7,6 +7,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -15,6 +16,7 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import echo.music.iad1tya.ui.component.backdrop.Backdrop
+import echo.music.iad1tya.ui.component.backdrop.backdrops.LayerBackdrop
 import echo.music.iad1tya.ui.component.backdrop.drawBackdrop
 import echo.music.iad1tya.ui.component.backdrop.effects.blur
 import echo.music.iad1tya.ui.component.backdrop.effects.colorControls
@@ -111,6 +113,15 @@ fun glassSaturation(vibrancy: Float): Float = 1f + 0.5f * vibrancy.coerceIn(0f, 
 
 val LocalGlassEffectConfig = staticCompositionLocalOf { GlassEffectConfig() }
 
+/**
+ * Where a [liquidGlass] surface composed under it also records the glass it draws (the sampled,
+ * blurred and tinted backdrop, without its rim or shadow), so a lens above it can refract that
+ * surface rather than the page behind it. The floating tab bar's travelling selection pill is the
+ * one reader; see [echo.music.iad1tya.ui.component.floatingtabbar.GlassSelectionPill]. Ported from
+ * BitChord's `LocalGlassExport`.
+ */
+internal val LocalGlassExport = compositionLocalOf<LayerBackdrop?> { null }
+
 /** The backdrop content (app UI) that glass surfaces sample from. */
 val LocalAppBackdrop = staticCompositionLocalOf<Backdrop> { error("No AppBackdrop provided") }
 
@@ -142,6 +153,7 @@ fun Modifier.liquidGlass(
 ): Modifier {
   if (!isGlassSupported()) return this
   val backdrop = LocalAppBackdrop.current
+  val exportedBackdrop = LocalGlassExport.current
   val density = LocalDensity.current
   val resolutionScale = glassResolutionScale(blurRadiusDp)
   // Pixel-sized effect parameters operate on the downscaled backdrop layer, so
@@ -194,6 +206,7 @@ fun Modifier.liquidGlass(
         )
       }
     },
+    exportedBackdrop = exportedBackdrop,
     backdropScale = resolutionScale,
   )
 }
