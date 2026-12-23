@@ -78,12 +78,15 @@ fun HomeMusicCube(navController: NavController, fallback: List<Song>, mood: Stri
     produceState<List<CubePick>>(HomeCache.get(cubeKey) ?: emptyList(), language?.code, picks.isEmpty(), mood) {
       HomeCache.get<List<CubePick>>(cubeKey)?.let { value = it; return@produceState }
       value =
-        if (language == null || picks.isNotEmpty()) emptyList()
-        else
-          withContext(Dispatchers.IO) {
-            YouTube.search("${language.query} ${if (mood.isNullOrBlank()) "hits" else "$mood songs"}", YouTube.SearchFilter.FILTER_SONG)
-              .getOrNull()?.items.orEmpty().filterIsInstance<SongItem>().take(MAX_CUBE_SONGS).map { it.toPick() }
-          }
+        if (picks.isNotEmpty()) emptyList()
+        else {
+          val query =
+            if (language == null) "bollywood hit songs"
+            else "${language.query} ${if (mood.isNullOrBlank()) "hits" else "$mood songs"}"
+          echo.music.iad1tya.ui.component.HomeSongDedupe.claim(
+              echo.music.iad1tya.ui.component.fetchLanguageSongs(query), MAX_CUBE_SONGS
+            ).map { it.toPick() }
+        }
       if (value.isNotEmpty()) HomeCache.put(cubeKey, value)
     }
   val songs =

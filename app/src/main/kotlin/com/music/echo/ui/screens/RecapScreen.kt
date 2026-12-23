@@ -1,8 +1,8 @@
 package echo.music.iad1tya.ui.screens
 
-import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.pager.HorizontalPager
-import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.animation.togetherWith
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.geometry.Size
@@ -95,7 +95,7 @@ import java.time.ZoneOffset
 private class WTile(val id: String, val title: String, val artist: String, val thumb: String?, val meta: MediaMetadata)
 
 /**
- * Pattukal Wrapped: square tiles of your top 11 songs from your real history. New listeners (little history)
+ * Pattukal Recap: square tiles of your top 11 songs from your real history. New listeners (little history)
  * get a recommended set instead. Tap tiles to select them, then Play / Play next / Add to queue.
  */
 @Composable
@@ -138,13 +138,13 @@ private fun WrappedGridPage(navController: NavController) {
       }
     }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).statusBarsPadding().padding(start = 16.dp, end = 16.dp, top = 64.dp, bottom = 120.dp)) {
-      Text(if (isNew) "WELCOME TO PATTUKAL" else "PATTUKAL WRAPPED $year", fontSize = 12.sp, letterSpacing = 3.sp, color = variant.bands[0], fontWeight = FontWeight.Bold)
+      Text(if (isNew) "WELCOME TO PATTUKAL" else "PATTUKAL RECAP $year", fontSize = 12.sp, letterSpacing = 3.sp, color = variant.bands[0], fontWeight = FontWeight.Bold)
       Text(
         if (isNew) "Songs to start your story" else if (minutes <= 0L) "Your year in music" else "$minutes minutes",
         fontSize = 38.sp, fontWeight = FontWeight.Black, color = Color.White, lineHeight = 42.sp, modifier = Modifier.padding(top = 6.dp),
       )
       Text(
-        if (isNew) "You are new here, so these are picks for you. Listen a little and your own Wrapped will fill in."
+        if (isNew) "You are new here, so these are picks for you. Listen a little and your own Recap will fill in."
         else "of music this year · your top ${tiles.size} songs",
         fontSize = 14.sp, color = Color.White.copy(alpha = 0.7f), modifier = Modifier.padding(top = 4.dp, bottom = 18.dp),
       )
@@ -197,7 +197,7 @@ private fun WrappedGridPage(navController: NavController) {
       val targets = if (chosen.isNotEmpty()) chosen else tiles
       Text(if (chosen.isEmpty()) "Select songs" else "${chosen.size} selected", color = Color.White, fontSize = 13.sp, modifier = Modifier.weight(1f).padding(start = 8.dp).clickable { if (all) { if (chosen.size == tiles.size) selected.clear() else { selected.clear(); selected.addAll(tiles.map { it.id }) } } })
       WBtn("Play", true) {
-        if (targets.isNotEmpty()) connection?.playQueue(ListQueue(title = "Wrapped", items = targets.map { it.meta.toMediaItem() }))
+        if (targets.isNotEmpty()) connection?.playQueue(ListQueue(title = "Recap", items = targets.map { it.meta.toMediaItem() }))
       }
       WBtn("Next", false) {
         if (targets.isNotEmpty()) { connection?.playNext(targets.map { it.meta.toMediaItem() }); Toast.makeText(context, "Playing next", Toast.LENGTH_SHORT).show() }
@@ -235,12 +235,18 @@ private val WrapPalettes = listOf(
 )
 
 /**
- * Pattukal Wrapped as a cinematic story: swipe through your year (minutes counting up, your #1 song on a spinning
+ * Pattukal Recap as a cinematic story: swipe through your year (minutes counting up, your #1 song on a spinning
  * record, your top artist) and finish on the interactive top-11 grid where you can select songs and play them.
  */
-@OptIn(ExperimentalFoundationApi::class)
+private const val RECAP_SLIDE_MS = 6500
+
+/**
+ * Pattukal Recap, a story in the style of BitChord's Replay: full-screen cards with segmented progress, tap the right
+ * side for next and the left for back, hold to pause. Built from your real listening history. The last card is the
+ * interactive top-11 grid where songs can be selected and played.
+ */
 @Composable
-fun WrappedScreen(navController: NavController) {
+fun RecapScreen(navController: NavController) {
   val database = LocalDatabase.current
   val year = remember { LocalDate.now().year }
   val from = remember { LocalDate.of(year, 1, 1).atStartOfDay().toInstant(ZoneOffset.UTC).toEpochMilli() }
@@ -250,8 +256,7 @@ fun WrappedScreen(navController: NavController) {
   val totalMs by remember { database.getTotalPlayTimeInRange(from, to) }.collectAsState(initial = 0L)
   val minutes = ((totalMs ?: 0L) / 60000L)
   val replayStats by rememberReplayStats(from, to)
-  // Artist faces: artists stored from song metadata often have no picture yet (this is why faces were missing).
-  // Fetch their artist page and save it, the same way the Stats screen does, so the image appears here too.
+  // Artist faces: artists stored from song metadata often have no picture yet. Fetch their page and save it.
   LaunchedEffect(artists) {
     artists.map { it.artist }
       .filter { !it.isLocal && (it.thumbnailUrl == null || java.time.Duration.between(it.lastUpdateTime, LocalDateTime.now()) > java.time.Duration.ofDays(10)) }
@@ -263,12 +268,30 @@ fun WrappedScreen(navController: NavController) {
   }
   val hasHistory = (songs?.size ?: 0) >= 3
   val pageCount = if (hasHistory) 9 else 2
-  val pager = rememberPagerState { pageCount }
-  val target = WrapPalettes[pager.currentPage % WrapPalettes.size]
+  var page by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableIntStateOf(0) }
+  var paused by remember { androidx.compose.runtime.mutableStateOf(false) }
+  val progress = remember { Animatable(0f) }
+  val lastPage = pageCount - 1
+  LaunchedEffect(page, paused, pageCount) {
+    if (page > lastPage) { page = lastPage; return@LaunchedEffect }
+    if (page == lastPage) { progress.snapTo(1f); return@LaunchedEffect }
+    if (!paused) {
+      if (progress.value >= 1f) progress.snapTo(0f)
+      progress.animateTo(1f, tween(((1f - progress.value) * RECAP_SLIDE_MS).toInt().coerceAtLeast(1), easing = LinearEasing))
+      page = (page + 1).coerceAtMost(lastPage)
+      progress.snapTo(0f)
+    }
+  }
+  fun go(to: Int) {
+    val t = to.coerceIn(0, lastPage)
+    if (t != page) { page = t }
+  }
+
+  val target = WrapPalettes[page % WrapPalettes.size]
   val c0 by animateColorAsState(target[0], tween(700), label = "c0")
   val c1 by animateColorAsState(target[1], tween(700), label = "c1")
   val c2 by animateColorAsState(target[2], tween(700), label = "c2")
-  val drift = rememberInfiniteTransition(label = "wrap-drift")
+  val drift = rememberInfiniteTransition(label = "recap-drift")
   val ph by drift.animateFloat(0f, 6.2831f, infiniteRepeatable(tween(20000, easing = LinearEasing)), label = "ph")
 
   Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(c0, c1, c0)))) {
@@ -279,20 +302,32 @@ fun WrappedScreen(navController: NavController) {
         drawCircle(Brush.radialGradient(listOf(c2.copy(alpha = 0.35f), Color.Transparent), Offset(cx, cy), size.width * 0.55f), size.width * 0.55f, Offset(cx, cy))
       }
     }
-    HorizontalPager(state = pager, modifier = Modifier.fillMaxSize()) { page ->
-      val off = (pager.currentPage - page) + pager.currentPageOffsetFraction
-      Box(Modifier.fillMaxSize().graphicsLayer { alpha = 1f - abs(off).coerceAtMost(1f) * 0.6f; translationX = off * size.width * 0.25f; val k = 1f - abs(off).coerceAtMost(1f) * 0.08f; scaleX = k; scaleY = k }) {
+    val storyGestures =
+      if (page == lastPage) Modifier
+      else Modifier.pointerInput(page, lastPage) {
+        detectTapGestures(
+          onPress = { paused = true; tryAwaitRelease(); paused = false },
+          onTap = { o -> if (o.x < size.width * 0.3f) go(page - 1) else go(page + 1) },
+        )
+      }
+    androidx.compose.animation.AnimatedContent(
+      targetState = page,
+      transitionSpec = { androidx.compose.animation.fadeIn(tween(350)) togetherWith androidx.compose.animation.fadeOut(tween(250)) },
+      modifier = Modifier.fillMaxSize().then(storyGestures),
+      label = "recap-page",
+    ) { p ->
+      Box(Modifier.fillMaxSize()) {
         if (!hasHistory) {
-          if (page == 0) WrapWelcome() else WrappedGridPage(navController)
-        } else when (page) {
-          0 -> ReplayOpener(year, songs.orEmpty(), active = pager.currentPage == 0)
-          1 -> WrapIntro(minutes, year, active = pager.currentPage == 1)
-          2 -> WrapTopSong(songs?.firstOrNull(), active = pager.currentPage == 2)
-          3 -> ReplayArtists(artists, active = pager.currentPage == 3)
-          4 -> ReplaySongs(songs.orEmpty(), active = pager.currentPage == 4)
-          5 -> ReplayClock(replayStats, active = pager.currentPage == 5)
-          6 -> ReplayMonths(replayStats, active = pager.currentPage == 6)
-          7 -> ReplaySummary(year, minutes, songs.orEmpty(), artists, replayStats, active = pager.currentPage == 7)
+          if (p == 0) WrapWelcome() else WrappedGridPage(navController)
+        } else when (p) {
+          0 -> ReplayOpener(year, songs.orEmpty(), active = true)
+          1 -> WrapIntro(minutes, year, active = true)
+          2 -> WrapTopSong(songs?.firstOrNull(), active = true)
+          3 -> ReplayArtists(artists, active = true)
+          4 -> ReplaySongs(songs.orEmpty(), active = true)
+          5 -> ReplayClock(replayStats, active = true)
+          6 -> ReplayMonths(replayStats, active = true)
+          7 -> ReplaySummary(year, minutes, songs.orEmpty(), artists, replayStats, active = true)
           else -> WrappedGridPage(navController)
         }
       }
@@ -304,11 +339,11 @@ fun WrappedScreen(navController: NavController) {
       Box(
         Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(top = 22.dp, end = 14.dp)
           .size(40.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.16f))
-          .clickable(onClickLabel = "Share your Wrapped") {
+          .clickable(onClickLabel = "Share your Recap") {
             val list = songs.orEmpty()
             scope.launch {
               runCatching {
-                WrappedShare.share(
+                RecapShare.share(
                   context = context,
                   year = year,
                   minutes = minutes,
@@ -322,13 +357,20 @@ fun WrappedScreen(navController: NavController) {
           },
         contentAlignment = Alignment.Center,
       ) {
-        Icon(painterResource(R.drawable.share), contentDescription = "Share your Wrapped", tint = Color.White, modifier = Modifier.size(20.dp))
+        Icon(painterResource(R.drawable.share), contentDescription = "Share your Recap", tint = Color.White, modifier = Modifier.size(20.dp))
       }
     }
-    // story progress bars
+    // Back button
+    IconButton(onClick = { navController.navigateUp() }, modifier = Modifier.align(Alignment.TopStart).statusBarsPadding().padding(top = 18.dp, start = 4.dp)) {
+      Icon(painterResource(R.drawable.arrow_back), contentDescription = null, tint = Color.White)
+    }
+    // story progress segments
     Row(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 14.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
       repeat(pageCount) { i ->
-        Box(Modifier.weight(1f).height(3.dp).clip(CircleShape).background(Color.White.copy(alpha = if (i <= pager.currentPage) 0.95f else 0.25f)))
+        val fill = when { i < page -> 1f; i == page -> progress.value; else -> 0f }
+        Box(Modifier.weight(1f).height(3.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.25f))) {
+          Box(Modifier.fillMaxHeight().fillMaxWidth(fill.coerceIn(0f, 1f)).background(Color.White.copy(alpha = 0.95f)))
+        }
       }
     }
   }
@@ -339,7 +381,7 @@ private fun WrapIntro(minutes: Long, year: Int, active: Boolean) {
   val count = remember { Animatable(0f) }
   LaunchedEffect(active, minutes) { if (active) { count.snapTo(0f); count.animateTo(minutes.toFloat(), tween(2200)) } }
   Column(Modifier.fillMaxSize().padding(28.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
-    Text("PATTUKAL REPLAY $year", fontSize = 12.sp, letterSpacing = 4.sp, color = Color.White.copy(alpha = 0.7f), fontWeight = FontWeight.Bold)
+    Text("PATTUKAL RECAP $year", fontSize = 12.sp, letterSpacing = 4.sp, color = Color.White.copy(alpha = 0.7f), fontWeight = FontWeight.Bold)
     Spacer(Modifier.height(24.dp))
     Text("%,d".format(count.value.toLong()), fontSize = 88.sp, fontWeight = FontWeight.Black, color = Color.White, lineHeight = 90.sp)
     Text("minutes of music", fontSize = 22.sp, color = Color.White.copy(alpha = 0.9f), fontWeight = FontWeight.SemiBold)
@@ -353,7 +395,7 @@ private fun WrapIntro(minutes: Long, year: Int, active: Boolean) {
     }
     Text("That is about $hours hours. $label", fontSize = 15.sp, color = Color.White.copy(alpha = 0.75f), textAlign = TextAlign.Center)
     Spacer(Modifier.height(40.dp))
-    Text("Swipe  →", color = Color.White.copy(alpha = 0.6f), fontSize = 13.sp)
+    Text("Tap  →", color = Color.White.copy(alpha = 0.6f), fontSize = 13.sp)
   }
 }
 
@@ -378,7 +420,7 @@ private fun WrapTopSong(song: echo.music.iad1tya.db.entities.Song?, active: Bool
     Text(song?.song?.title ?: "", fontSize = 28.sp, fontWeight = FontWeight.Black, color = Color.White, textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis)
     Text(song?.artists?.joinToString { it.name } ?: "", fontSize = 15.sp, color = Color.White.copy(alpha = 0.75f), maxLines = 1)
     Spacer(Modifier.height(22.dp))
-    WBtn("▶  Play it again", true) { song?.let { connection?.playQueue(ListQueue(title = "Wrapped", items = listOf(it.toMediaMetadata().toMediaItem()))) } }
+    WBtn("▶  Play it again", true) { song?.let { connection?.playQueue(ListQueue(title = "Recap", items = listOf(it.toMediaMetadata().toMediaItem()))) } }
   }
 }
 
@@ -404,8 +446,8 @@ private fun WrapWelcome() {
     Spacer(Modifier.height(20.dp))
     Text("Your story\nstarts here", fontSize = 52.sp, fontWeight = FontWeight.Black, color = Color.White, textAlign = TextAlign.Center, lineHeight = 56.sp)
     Spacer(Modifier.height(16.dp))
-    Text("Listen for a while and your Wrapped fills with your minutes, songs and artists. Swipe for picks to begin.", fontSize = 15.sp, color = Color.White.copy(alpha = 0.75f), textAlign = TextAlign.Center)
+    Text("Listen for a while and your Recap fills with your minutes, songs and artists. Tap for picks to begin.", fontSize = 15.sp, color = Color.White.copy(alpha = 0.75f), textAlign = TextAlign.Center)
     Spacer(Modifier.height(36.dp))
-    Text("Swipe  →", color = Color.White.copy(alpha = 0.6f), fontSize = 13.sp)
+    Text("Tap  →", color = Color.White.copy(alpha = 0.6f), fontSize = 13.sp)
   }
 }

@@ -136,10 +136,48 @@ fun FirstLaunchMusicLanguagePrompt() {
   }
 }
 
-private suspend fun fetchLanguageSongs(query: String): List<SongItem> =
+/** Searches for songs, retrying once when YouTube answers with nothing (a transient failure on slow networks). */
+internal suspend fun fetchLanguageSongs(query: String): List<SongItem> =
   withContext(Dispatchers.IO) {
-    YouTube.search(query, YouTube.SearchFilter.FILTER_SONG).getOrNull()?.items.orEmpty().filterIsInstance<SongItem>()
+    repeat(2) { attempt ->
+      val found =
+        runCatching { YouTube.search(query, YouTube.SearchFilter.FILTER_SONG).getOrNull()?.items.orEmpty() }
+          .getOrDefault(emptyList())
+          .filterIsInstance<SongItem>()
+      if (found.isNotEmpty()) return@withContext found
+      if (attempt == 0) kotlinx.coroutines.delay(800)
+    }
+    emptyList()
   }
+
+/**
+ * Remembers which songs Home has already shown so no song appears in two rows. Reset when the user refreshes Home.
+ */
+object HomeSongDedupe {
+  private val seen = HashSet<String>()
+  private var generation: Any? = null
+
+  @Synchronized
+  fun reset(key: Any?) {
+    if (generation != key) {
+      generation = key
+      seen.clear()
+    }
+  }
+
+  /** Returns only songs not shown before and marks them as shown. */
+  @Synchronized
+  fun claim(songs: List<SongItem>, limit: Int): List<SongItem> {
+    val out = ArrayList<SongItem>()
+    for (song in songs) {
+      if (out.size >= limit) break
+      if (seen.add(song.id)) out.add(song)
+    }
+    return out
+  }
+
+  @Synchronized fun claimId(id: String): Boolean = seen.add(id)
+}
 
 /**
  * Two rows of songs in the user's chosen languages for the top of Home. Row one is the first language,
@@ -155,6 +193,7 @@ fun LanguageSongRows(refreshKey: Any?, mood: String? = null) {
   val first = languages.first()
   val second = languages.getOrNull(1)
   val cacheKey = "lang|$raw|$refreshKey|$mood"
+  HomeSongDedupe.reset(refreshKey)
   val rows by
     produceState<List<Pair<String, List<SongItem>>>>(initialValue = HomeCache.get(cacheKey) ?: emptyList(), raw, refreshKey, mood) {
       HomeCache.get<List<Pair<String, List<SongItem>>>>(cacheKey)?.let { value = it; return@produceState }
@@ -165,12 +204,12 @@ fun LanguageSongRows(refreshKey: Any?, mood: String? = null) {
         coroutineScope {
           listOf(
               async {
-                (if (mood.isNullOrBlank()) "${first.label} songs" else "${first.label} · $mood") to fetchLanguageSongs("${first.query} ${suffixes[0]}").shuffled().take(14)
+                (if (mood.isNullOrBlank()) "${first.label} songs" else "${first.label} · $mood") to HomeSongDedupe.claim(fetchLanguageSongs("${first.query} ${suffixes[0]}").shuffled(), 14)
               },
               async {
                 val l = second ?: first
                 (if (!mood.isNullOrBlank()) "${l.label} · $mood" else if (second != null) "${l.label} songs" else "More ${l.label}") to
-                  fetchLanguageSongs("${l.query} ${suffixes[1]}").shuffled().take(14)
+                  HomeSongDedupe.claim(fetchLanguageSongs("${l.query} ${suffixes[1]}").shuffled(), 14)
               },
             )
             .awaitAll()
@@ -182,34 +221,61 @@ fun LanguageSongRows(refreshKey: Any?, mood: String? = null) {
   rows.forEach { (title, songs) -> SongCardRow(title = title, songs = songs) }
 }
 
-/** Playlist themes for the endless Home rows. Each row pairs one theme with one of the user's languages. */
-private val HomePlaylistThemes =
+/** Row title to search query. Mostly general catalogues (Bollywood, Hollywood, Featured, genres); language rows are mixed in sparingly. */
+private val HomeCatalogue =
   listOf(
-    "romantic hits", "90s classics", "chill vibes", "workout beats", "road trip songs", "rain songs",
-    "sad songs", "party dance", "devotional", "folk songs", "retro gold", "acoustic covers",
-    "morning fresh", "late night lofi", "wedding songs", "movie duets", "rap and hip hop", "indie new wave",
-    "melody queens", "evergreen love songs", "focus and study", "friendship songs", "festival specials", "instrumental calm",
+    "Featured · Trending now" to "trending songs this week",
+    "Bollywood Hits" to "bollywood hit songs",
+    "Hollywood Hits" to "english pop hits",
+    "Featured · New releases" to "new songs released this week",
+    "Bollywood Romantic" to "bollywood romantic songs",
+    "Top Hollywood Pop" to "top english pop songs",
+    "Featured · Chart toppers" to "global top 50 songs",
+    "Bollywood Party" to "bollywood party dance songs",
+    "Hollywood Chill" to "english chill songs",
+    "Featured · Throwback" to "2000s throwback hits",
+    "Punjabi Beats" to "punjabi hit songs",
+    "Bollywood 90s Gold" to "90s bollywood evergreen songs",
+    "Hip-hop Heat" to "hip hop hits",
+    "Featured · Acoustic" to "acoustic songs",
+    "K-pop Hits" to "kpop hits",
+    "Sufi & Ghazal" to "sufi songs",
+    "Rock Classics" to "classic rock hits",
+    "Lo-fi Focus" to "lofi chill beats",
+    "Latin Hits" to "latin pop hits",
+    "EDM Energy" to "edm festival hits",
+    "Bollywood Sad Songs" to "bollywood sad songs arijit singh",
+    "Hollywood Workout" to "english workout songs",
+    "Featured · Road trip" to "road trip songs",
+    "Featured · Rain & Chill" to "rain songs",
   )
 
-/** How many extra playlist rows can exist before the combinations of theme and language repeat. */
-fun maxMorePlaylistRows(languageCount: Int): Int = HomePlaylistThemes.size * languageCount.coerceAtLeast(1)
+/** How many extra rows can exist before the catalogue (plus language rows) repeats. */
+fun maxMorePlaylistRows(languageCount: Int): Int = HomeCatalogue.size + (HomeCatalogue.size / 4) * languageCount.coerceAtLeast(0)
 
 /**
- * One more playlist-style row for the Home list. [index] picks the theme and cycles through the user's languages, so
- * Home keeps getting new, different rows as the user scrolls (see HomeScreen) instead of ending after a few.
+ * One more row for the Home list. [index] picks the row from the catalogue; every fifth row is the user's language
+ * instead. Songs already shown in any other Home row are skipped, so nothing repeats.
  */
 @Composable
 fun MorePlaylistRow(index: Int, refreshKey: Any?) {
   val (raw, _) = rememberPreference(MusicLanguagesKey, defaultValue = "")
   val languages = remember(raw) { parseMusicLanguages(raw) }
-  val language = if (languages.isEmpty()) null else languages[index % languages.size]
-  val theme = HomePlaylistThemes[(index / languages.size.coerceAtLeast(1) + index) % HomePlaylistThemes.size]
-  val title = if (language == null) theme.replaceFirstChar { it.uppercase() } else "${language.label} · $theme"
+  HomeSongDedupe.reset(refreshKey)
+  val languageSlot = languages.isNotEmpty() && index % 5 == 4
+  val catalogueIndex = index - (if (languages.isEmpty()) 0 else index / 5)
+  val (title, query) =
+    if (languageSlot) {
+      val language = languages[(index / 5) % languages.size]
+      "${language.label} picks" to "${language.query} ${listOf("hits", "new", "popular", "top").let { it[(index / 5) % it.size] }}"
+    } else {
+      HomeCatalogue[catalogueIndex.coerceAtLeast(0) % HomeCatalogue.size]
+    }
   val cacheKey = "more|$raw|$index|$refreshKey"
   val songs by
     produceState<List<SongItem>>(initialValue = HomeCache.get(cacheKey) ?: emptyList(), raw, index, refreshKey) {
       HomeCache.get<List<SongItem>>(cacheKey)?.let { value = it; return@produceState }
-      val found = fetchLanguageSongs("${language?.query.orEmpty()} $theme".trim()).distinctBy { it.id }.take(16)
+      val found = HomeSongDedupe.claim(fetchLanguageSongs(query).shuffled(), 16)
       value = found
       if (found.isNotEmpty()) HomeCache.put(cacheKey, found)
     }

@@ -317,13 +317,13 @@ fun SettingsScreen(
           )
         )
       }
-      if ("wrapped year top songs artists minutes listening".contains(searchLower)) {
+      if ("recap wrapped replay year top songs artists minutes listening".contains(searchLower)) {
         add(
           Material3SettingsItem(
             icon = painterResource(R.drawable.sparks),
-            title = { Text("Pattukal Wrapped") },
+            title = { Text("Pattukal Recap") },
             description = { Text("Your year in music, from your real listening history") },
-            onClick = { navController.navigate("wrapped") }
+            onClick = { navController.navigate("recap") }
           )
         )
       }

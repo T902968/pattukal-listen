@@ -22,10 +22,10 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 /**
- * Draws the shareable Wrapped card (1080 x 1920) from the listener's real statistics and opens the
+ * Draws the shareable Recap card (1080 x 1920) from the listener's real statistics and opens the
  * Android share sheet. Nothing here is estimated: every number comes from the play history.
  */
-object WrappedShare {
+object RecapShare {
   private const val W = 1080
   private const val H = 1920
 
@@ -51,8 +51,8 @@ object WrappedShare {
             }.getOrNull()
           }
         val bmp = render(year, minutes, daysElapsed, songs, artists, artwork)
-        val dir = File(context.cacheDir, "wrapped").apply { mkdirs() }
-        val out = File(dir, "pattukal-wrapped-$year.png")
+        val dir = File(context.cacheDir, "recap").apply { mkdirs() }
+        val out = File(dir, "pattukal-recap-$year.png")
         out.outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
         bmp.recycle()
         out
@@ -62,10 +62,10 @@ object WrappedShare {
       Intent(Intent.ACTION_SEND).apply {
         type = "image/png"
         putExtra(Intent.EXTRA_STREAM, uri)
-        putExtra(Intent.EXTRA_TEXT, "My Pattukal Wrapped $year")
+        putExtra(Intent.EXTRA_TEXT, "My Pattukal Recap $year")
         addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
       }
-    context.startActivity(Intent.createChooser(send, "Share your Wrapped").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+    context.startActivity(Intent.createChooser(send, "Share your Recap").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
   }
 
   private fun render(
@@ -94,7 +94,7 @@ object WrappedShare {
     }
 
     val m = 90f
-    text("PATTUKAL WRAPPED $year", m, 150f, paint(36f, true, 200).apply { letterSpacing = 0.18f })
+    text("PATTUKAL RECAP $year", m, 150f, paint(36f, true, 200).apply { letterSpacing = 0.18f })
     text("%,d".format(minutes), m, 420f, paint(190f, true))
     text("minutes of music", m, 500f, paint(52f, true, 230))
     val avg = minutes / daysElapsed.coerceAtLeast(1)

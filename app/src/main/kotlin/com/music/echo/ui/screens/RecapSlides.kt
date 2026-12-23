@@ -312,7 +312,7 @@ internal fun ReplaySummary(year: Int, minutes: Long, songs: List<Song>, artists:
       Modifier.fillMaxWidth().alpha(p).graphicsLayer { scaleX = 0.94f + 0.06f * p; scaleY = 0.94f + 0.06f * p }
         .glassSurface(RoundedCornerShape(30.dp), Color(0xFF0B1E3D)).padding(20.dp),
     ) {
-      Label("PATTUKAL REPLAY $year")
+      Label("PATTUKAL RECAP $year")
       Spacer(Modifier.height(14.dp))
       Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         SummaryColumn("TOP ARTISTS", artists.take(5).map { it.artist.name }, Modifier.weight(1f))

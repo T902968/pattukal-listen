@@ -365,7 +365,7 @@ fun NavGraphBuilder.navigationBuilder(
     echo.music.iad1tya.ui.screens.settings.GestureMusicSettings(navController, scrollBehavior)
   }
 
-  composable("wrapped") { echo.music.iad1tya.ui.screens.WrappedScreen(navController) }
+  composable("recap") { echo.music.iad1tya.ui.screens.RecapScreen(navController) }
   composable("settings/overlay") {
     echo.music.iad1tya.ui.screens.settings.OverlaySettings(navController, scrollBehavior)
   }

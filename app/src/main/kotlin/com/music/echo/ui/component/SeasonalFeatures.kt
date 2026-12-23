@@ -450,18 +450,18 @@ private fun FoldChip(label: String, selected: Boolean, onClick: () -> Unit) {
 }
 
 
-/** Home entry that opens Pattukal Wrapped. */
+/** Home entry that opens Pattukal Recap. */
 @Composable
-fun WrappedEntry(navController: NavController) {
+fun RecapEntry(navController: NavController) {
   Row(
     Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)
       .glassSurface(RoundedCornerShape(22.dp), Color(0xFF0B1E3D))
       .border(1.dp, Orange.copy(alpha = 0.6f), RoundedCornerShape(22.dp))
-      .clickable { navController.navigate("wrapped") }.padding(14.dp),
+      .clickable { navController.navigate("recap") }.padding(14.dp),
     verticalAlignment = Alignment.CenterVertically,
     horizontalArrangement = Arrangement.spacedBy(12.dp),
   ) {
     Text("🎁", fontSize = 26.sp)
-    Column { Text("Pattukal Wrapped", fontWeight = FontWeight.Bold); Text("Your year in music", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+    Column { Text("Pattukal Recap", fontWeight = FontWeight.Bold); Text("Your year in music", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
   }
 }

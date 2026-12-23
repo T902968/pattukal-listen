@@ -1390,7 +1390,7 @@ fun HomeScreen(
                     item(key = "winter_extras") {
                         echo.music.iad1tya.ui.component.MysteryCapsule()
                         echo.music.iad1tya.ui.component.TimeFoldEntry()
-                        echo.music.iad1tya.ui.component.WrappedEntry(navController)
+                        echo.music.iad1tya.ui.component.RecapEntry(navController)
                     }
 
                     item(key = "taste_ai_rows") {
