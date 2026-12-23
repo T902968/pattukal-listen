@@ -246,11 +246,23 @@ fun WrappedScreen(navController: NavController) {
   val from = remember { LocalDate.of(year, 1, 1).atStartOfDay().toInstant(ZoneOffset.UTC).toEpochMilli() }
   val to = remember { LocalDateTime.now().plusDays(1).toInstant(ZoneOffset.UTC).toEpochMilli() }
   val songs by remember { database.mostPlayedSongs(from, 11, 0, to) }.collectAsState(initial = null)
-  val artists by remember { database.mostPlayedArtists(from, 3, 0, to) }.collectAsState(initial = emptyList())
+  val artists by remember { database.mostPlayedArtists(from, 5, 0, to) }.collectAsState(initial = emptyList())
   val totalMs by remember { database.getTotalPlayTimeInRange(from, to) }.collectAsState(initial = 0L)
   val minutes = ((totalMs ?: 0L) / 60000L)
+  val replayStats by rememberReplayStats(from, to)
+  // Artist faces: artists stored from song metadata often have no picture yet (this is why faces were missing).
+  // Fetch their artist page and save it, the same way the Stats screen does, so the image appears here too.
+  LaunchedEffect(artists) {
+    artists.map { it.artist }
+      .filter { !it.isLocal && (it.thumbnailUrl == null || java.time.Duration.between(it.lastUpdateTime, LocalDateTime.now()) > java.time.Duration.ofDays(10)) }
+      .forEach { a ->
+        withContext(Dispatchers.IO) {
+          YouTube.artist(a.id).onSuccess { page -> database.query { update(a, page) } }
+        }
+      }
+  }
   val hasHistory = (songs?.size ?: 0) >= 3
-  val pageCount = if (hasHistory) 4 else 2
+  val pageCount = if (hasHistory) 9 else 2
   val pager = rememberPagerState { pageCount }
   val target = WrapPalettes[pager.currentPage % WrapPalettes.size]
   val c0 by animateColorAsState(target[0], tween(700), label = "c0")
@@ -273,9 +285,14 @@ fun WrappedScreen(navController: NavController) {
         if (!hasHistory) {
           if (page == 0) WrapWelcome() else WrappedGridPage(navController)
         } else when (page) {
-          0 -> WrapIntro(minutes, year, active = pager.currentPage == 0)
-          1 -> WrapTopSong(songs?.firstOrNull(), active = pager.currentPage == 1)
-          2 -> WrapTopArtist(artists.firstOrNull()?.artist?.name, artists.firstOrNull()?.artist?.thumbnailUrl, artists.drop(1).mapNotNull { it.artist.name })
+          0 -> ReplayOpener(year, songs.orEmpty(), active = pager.currentPage == 0)
+          1 -> WrapIntro(minutes, year, active = pager.currentPage == 1)
+          2 -> WrapTopSong(songs?.firstOrNull(), active = pager.currentPage == 2)
+          3 -> ReplayArtists(artists, active = pager.currentPage == 3)
+          4 -> ReplaySongs(songs.orEmpty(), active = pager.currentPage == 4)
+          5 -> ReplayClock(replayStats, active = pager.currentPage == 5)
+          6 -> ReplayMonths(replayStats, active = pager.currentPage == 6)
+          7 -> ReplaySummary(year, minutes, songs.orEmpty(), artists, replayStats, active = pager.currentPage == 7)
           else -> WrappedGridPage(navController)
         }
       }
@@ -322,7 +339,7 @@ private fun WrapIntro(minutes: Long, year: Int, active: Boolean) {
   val count = remember { Animatable(0f) }
   LaunchedEffect(active, minutes) { if (active) { count.snapTo(0f); count.animateTo(minutes.toFloat(), tween(2200)) } }
   Column(Modifier.fillMaxSize().padding(28.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
-    Text("PATTUKAL WRAPPED $year", fontSize = 12.sp, letterSpacing = 4.sp, color = Color.White.copy(alpha = 0.7f), fontWeight = FontWeight.Bold)
+    Text("PATTUKAL REPLAY $year", fontSize = 12.sp, letterSpacing = 4.sp, color = Color.White.copy(alpha = 0.7f), fontWeight = FontWeight.Bold)
     Spacer(Modifier.height(24.dp))
     Text("%,d".format(count.value.toLong()), fontSize = 88.sp, fontWeight = FontWeight.Black, color = Color.White, lineHeight = 90.sp)
     Text("minutes of music", fontSize = 22.sp, color = Color.White.copy(alpha = 0.9f), fontWeight = FontWeight.SemiBold)
