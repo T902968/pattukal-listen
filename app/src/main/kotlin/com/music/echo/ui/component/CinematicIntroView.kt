@@ -737,7 +737,8 @@ class CinematicIntroView @JvmOverloads constructor(
 
   private fun drawSmoke(canvas: Canvas, w: Float, h: Float, intensity: Float) {
     if (intensity <= 0.01f) return
-    for (i in 0 until smokeN) {
+    // Smoke is the most fill-heavy layer, so low-end devices get half of it.
+    for (i in 0 until (if (lite) smokeN / 2 else smokeN)) {
       val cx = w * (smokeX[i] + 0.06f * sin(time * smokeSp[i] + smokePh[i]))
       val cy = h * (smokeY[i] + 0.03f * sin(time * smokeSp[i] * 0.8f + smokePh[i] * 1.3f))
       val r = w * smokeR[i]
