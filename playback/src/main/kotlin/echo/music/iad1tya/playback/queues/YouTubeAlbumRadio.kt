@@ -22,7 +22,20 @@ class YouTubeAlbumRadio(
 
   override suspend fun getInitialStatus(): Queue.Status =
     withContext(IO) {
-      val albumSongs = YouTube.albumSongs(playlistId).getOrThrow()
+      // One transient InnerTube failure used to make the whole album silently do nothing; retry a few times.
+      var lastError: Throwable? = null
+      var albumSongs = emptyList<com.music.innertube.models.SongItem>()
+      for (attempt in 0..2) {
+        val result = YouTube.albumSongs(playlistId)
+        val songs = result.getOrNull().orEmpty()
+        if (songs.isNotEmpty()) {
+          albumSongs = songs
+          break
+        }
+        lastError = result.exceptionOrNull()
+        if (attempt < 2) kotlinx.coroutines.delay(600L * (attempt + 1))
+      }
+      if (albumSongs.isEmpty()) throw lastError ?: IllegalStateException("Album has no songs")
       albumSongCount = albumSongs.size
       Queue.Status(
         title = albumSongs.first().album?.name.orEmpty(),

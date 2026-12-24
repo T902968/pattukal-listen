@@ -360,6 +360,7 @@ class App : Application(), SingletonImageLoader.Factory {
             }
             .first()
         }
+        .also { cachedCoilCacheSize = it }
     return ImageLoader.Builder(this)
       .apply {
         // a long fade on every thumbnail made Home and the player feel laggy; keep it very short

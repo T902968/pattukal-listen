@@ -1749,20 +1749,37 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
     }
     return scope.launch(SilentHandler) {
       val initialStatus =
-        withContext(Dispatchers.IO) {
-          queue
-            .getInitialStatus()
-            .filterExplicit(dataStore.get(HideExplicitKey, false))
-            .filterVideoSongs(
-              dataStore.get(HideVideoSongsKey, false) ||
-                dataStore.get(echo.music.iad1tya.constants.DataSaverEnabledKey, false)
-            )
+        try {
+          withContext(Dispatchers.IO) {
+            queue
+              .getInitialStatus()
+              .filterExplicit(dataStore.get(HideExplicitKey, false))
+              .filterVideoSongs(
+                dataStore.get(HideVideoSongsKey, false) ||
+                  dataStore.get(echo.music.iad1tya.constants.DataSaverEnabledKey, false)
+              )
+          }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+          throw e
+        } catch (e: Exception) {
+          // Previously swallowed silently by SilentHandler: an album/playlist whose track list could not be
+          // loaded just did nothing when clicked. Tell the user instead (a preloaded single song still plays).
+          Timber.tag(TAG).w(e, "Queue could not be loaded")
+          if (queue.preloadItem == null) {
+            android.widget.Toast.makeText(this@MusicService, "Couldn't load this right now. Check your connection and try again.", android.widget.Toast.LENGTH_SHORT).show()
+          }
+          return@launch
         }
       if (queue.preloadItem != null && player.playbackState == STATE_IDLE) return@launch
       if (initialStatus.title != null) {
         queueTitle = initialStatus.title
       }
-      if (initialStatus.items.isEmpty()) return@launch
+      if (initialStatus.items.isEmpty()) {
+        if (queue.preloadItem == null) {
+          android.widget.Toast.makeText(this@MusicService, "Nothing playable found here.", android.widget.Toast.LENGTH_SHORT).show()
+        }
+        return@launch
+      }
 
       originalQueueSize = initialStatus.items.size
       if (queue.preloadItem != null) {
@@ -3032,7 +3049,8 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
       return
     }
 
-    if (dataStore.get(AutoSkipNextOnErrorKey, false)) {
+    // An unplayable track inside an album/playlist must not dead-stop the whole queue.
+    if (dataStore.get(AutoSkipNextOnErrorKey, false) || player.hasNextMediaItem()) {
       Timber.tag(TAG).d("Auto-skipping to next track due to unrecoverable error")
       skipOnError()
     } else {
@@ -3239,7 +3257,7 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
   }
 
   private fun handleFinalFailure() {
-    if (dataStore.get(AutoSkipNextOnErrorKey, false)) {
+    if (dataStore.get(AutoSkipNextOnErrorKey, false) || player.hasNextMediaItem()) {
       Timber.tag(TAG).d("All recovery attempts exhausted, auto-skipping to next track")
       skipOnError()
     } else {
@@ -4999,7 +5017,7 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
     /** How far ahead of the crossfade trigger to start buffering the incoming track. */
     const val PREBUFFER_LEAD_MS = 10000L
     const val PERSISTENT_PLAYER_STATE_FILE = "persistent_player_state.data"
-    const val MAX_CONSECUTIVE_ERR = 5
+    const val MAX_CONSECUTIVE_ERR = 11
     const val MAX_RETRY_COUNT = 10
 
     // Wide enough for AGGRESSIVE preset (+700mB) stacked on top of positive

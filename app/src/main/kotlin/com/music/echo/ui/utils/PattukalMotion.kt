@@ -4,8 +4,8 @@ import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -18,12 +18,14 @@ import androidx.compose.foundation.IndicationNodeFactory
 import androidx.compose.foundation.interaction.InteractionSource
 import androidx.compose.foundation.interaction.PressInteraction
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.isSpecified
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.ContentDrawScope
-import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.node.DelegatableNode
 import androidx.compose.ui.node.DrawModifierNode
+import androidx.compose.ui.unit.dp
 import kotlin.math.max
 import kotlin.math.min
 import kotlinx.coroutines.launch
@@ -42,8 +44,9 @@ fun pattukalExit(forward: Boolean): ExitTransition =
     slideOutHorizontally(tween(360, easing = PattukalEase)) { if (forward) -it / 9 else it / 9 }
 
 /**
- * Press feedback for every button, card and row in the app: a springy squeeze with a soft light
- * bloom that follows the touch. Installed once through [androidx.compose.foundation.LocalIndication].
+ * Press feedback for every button, card and row in the app: a small, subtle, native-style ripple
+ * (short, small radius, low opacity) with no scaling or bounce. Installed once through
+ * [androidx.compose.foundation.LocalIndication].
  */
 object PattukalIndication : IndicationNodeFactory {
   override fun create(interactionSource: InteractionSource): DelegatableNode =
@@ -56,17 +59,27 @@ object PattukalIndication : IndicationNodeFactory {
 
 private class PattukalIndicationNode(private val interactionSource: InteractionSource) :
   Modifier.Node(), DrawModifierNode {
-  private val press = Animatable(0f)
+  private val progress = Animatable(0f)
+  private val alpha = Animatable(0f)
+  private var origin = Offset.Unspecified
 
   override fun onAttach() {
     coroutineScope.launch {
       interactionSource.interactions.collect { interaction ->
         when (interaction) {
-          is PressInteraction.Press ->
-            launch { press.animateTo(1f, spring(dampingRatio = 0.7f, stiffness = Spring.StiffnessMedium)) }
+          is PressInteraction.Press -> {
+            origin = interaction.pressPosition
+            launch {
+              progress.snapTo(0f)
+              progress.animateTo(1f, tween(160, easing = LinearOutSlowInEasing))
+            }
+            launch {
+              alpha.snapTo(0.10f)
+            }
+          }
           is PressInteraction.Release,
           is PressInteraction.Cancel ->
-            launch { press.animateTo(0f, spring(dampingRatio = 0.45f, stiffness = Spring.StiffnessMediumLow)) }
+            launch { alpha.animateTo(0f, tween(140, easing = LinearEasing)) }
           else -> Unit
         }
       }
@@ -74,17 +87,13 @@ private class PattukalIndicationNode(private val interactionSource: InteractionS
   }
 
   override fun ContentDrawScope.draw() {
-    val p = press.value
-    val big = max(size.width, size.height) > 600f
-    val s = 1f - p * (if (big) 0.012f else 0.05f)
-    scale(s, s, center) { this@draw.drawContent() }
-    if (p > 0.01f) {
-      val r = min(size.width, size.height) * 0.6f
-      drawCircle(
-        brush = Brush.radialGradient(listOf(Color.White.copy(alpha = 0.16f * p), Color.Transparent), center = center, radius = r),
-        radius = r,
-        center = center
-      )
+    drawContent()
+    val a = alpha.value
+    if (a > 0.005f) {
+      val c = if (origin.isSpecified) origin else center
+      // Small ripple: radius is capped at 56dp however large the card is.
+      val r = min(max(size.width, size.height) * 0.5f, 56.dp.toPx()) * (0.35f + 0.65f * progress.value)
+      clipRect { drawCircle(color = Color.White.copy(alpha = a), radius = r, center = c) }
     }
   }
 }
