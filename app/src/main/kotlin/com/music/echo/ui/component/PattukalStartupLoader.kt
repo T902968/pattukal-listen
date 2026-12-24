@@ -52,6 +52,11 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.viewinterop.AndroidView
+import echo.music.iad1tya.utils.rememberLitePerformance
+import echo.music.iad1tya.utils.rememberReduceMotion
+import java.time.ZoneId
+import java.time.ZonedDateTime
 import kotlin.math.hypot
 import kotlin.math.max
 import kotlinx.coroutines.delay
@@ -62,6 +67,30 @@ import kotlinx.coroutines.withTimeoutOrNull
 /** Set to true by the home screen once its first content (or first load attempt) is done. */
 object PattukalStartup {
   val homeReady = MutableStateFlow(false)
+
+  /** True once the Christmas intro has finished its opening sequence and is holding on the logo. */
+  val introHold = MutableStateFlow(false)
+
+  /** True once the startup screen is completely gone; other overlays (like the seasonal greeting) wait for it. */
+  val done = MutableStateFlow(false)
+
+  /** True while the Christmas intro is the startup screen (it is opaque black, so the blur behind it is skipped). */
+  @Volatile var cinematic: Boolean = false
+}
+
+/**
+ * The Christmas cinematic intro runs from 1 December to 6 January (India time). Outside that window, and for people
+ * who asked the system to reduce motion, the regular PATTUKAL letter loader is used instead.
+ */
+internal fun isChristmasIntroSeason(now: ZonedDateTime = ZonedDateTime.now(ZoneId.of("Asia/Kolkata"))): Boolean =
+  (now.monthValue == 12) || (now.monthValue == 1 && now.dayOfMonth <= 6)
+
+@Composable
+internal fun rememberCinematicIntro(): Boolean {
+  val reduceMotion = rememberReduceMotion()
+  val active = remember(reduceMotion) { !reduceMotion && isChristmasIntroSeason() }
+  PattukalStartup.cinematic = active
+  return active
 }
 
 private const val WORD = "PATTUKAL"
@@ -75,6 +104,10 @@ private const val MIN_VISIBLE_MS = 1800L // always show the word long enough to 
 private const val SETTLE_MS = 350L // let the first frames of the app land before revealing
 private const val MAX_WAIT_MS = 5000L // never hold the user hostage if something never loads
 private const val FADE_OUT_MS = 450
+
+// Cinematic intro: the closing sequence (dissolve, contracting light, reveal) is one tween driven by `progress`.
+private const val CINEMATIC_EXIT_MS = 1600
+private const val OPENING_MAX_MS = 4500L // safety net only: the opening itself lasts about 2.7 s
 
 private val GlowEasing = CubicBezierEasing(0.6f, 0.8f, 0.5f, 1f)
 
@@ -102,19 +135,34 @@ fun rememberPattukalStartup(playerReady: Boolean): PattukalStartupState {
   var finished by rememberSaveable { mutableStateOf(false) }
   val progress = remember { Animatable(if (finished) 0f else 1f) }
   val playerReadyState = rememberUpdatedState(playerReady)
+  val cinematic = rememberCinematicIntro()
 
   LaunchedEffect(Unit) {
-    if (finished) return@LaunchedEffect
+    if (finished) {
+      PattukalStartup.done.value = true
+      return@LaunchedEffect
+    }
+    PattukalStartup.done.value = false
+    PattukalStartup.introHold.value = false
     val start = SystemClock.elapsedRealtime()
+    // Real initialisation: the player is bound and the home screen has its first content (or gave up trying).
     withTimeoutOrNull(MAX_WAIT_MS) {
       snapshotFlow { playerReadyState.value }.first { it }
       PattukalStartup.homeReady.first { it }
     }
-    val spent = SystemClock.elapsedRealtime() - start
-    if (spent < MIN_VISIBLE_MS) delay(MIN_VISIBLE_MS - spent)
-    delay(SETTLE_MS)
-    progress.animateTo(0f, tween(FADE_OUT_MS, easing = FastOutSlowInEasing))
+    if (cinematic) {
+      // The opening is a fixed piece of animation, not a delay: the closing sequence begins as soon as the
+      // app is ready AND the logo has finished appearing. If the app is slow, the logo just holds.
+      withTimeoutOrNull(OPENING_MAX_MS) { PattukalStartup.introHold.first { it } }
+      progress.animateTo(0f, tween(CINEMATIC_EXIT_MS, easing = LinearEasing))
+    } else {
+      val spent = SystemClock.elapsedRealtime() - start
+      if (spent < MIN_VISIBLE_MS) delay(MIN_VISIBLE_MS - spent)
+      delay(SETTLE_MS)
+      progress.animateTo(0f, tween(FADE_OUT_MS, easing = FastOutSlowInEasing))
+    }
     finished = true
+    PattukalStartup.done.value = true
   }
 
   val finishedState = rememberUpdatedState(finished)
@@ -127,15 +175,25 @@ fun rememberPattukalStartup(playerReady: Boolean): PattukalStartupState {
  */
 fun Modifier.pattukalStartupBlur(progress: () -> Float): Modifier = graphicsLayer {
   val p = progress()
-  if (p > 0.01f && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+  // The Christmas intro is opaque black until the very end of its closing sequence, so blurring the app behind
+  // it would only cost GPU time. It is blurred again for the final reveal.
+  val hiddenBehindIntro = PattukalStartup.cinematic && p > 0.18f
+  if (p > 0.01f && !hiddenBehindIntro && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
     val radius = 24.dp.toPx() * p
     renderEffect = BlurEffect(radius, radius, TileMode.Clamp)
   }
 }
 
-/** Full-screen startup overlay: a dark frosted scrim with the PATTUKAL loader in the middle. */
+/**
+ * Full-screen startup overlay. In the Christmas season it is the cinematic intro; otherwise a dark frosted scrim
+ * with the PATTUKAL loader in the middle.
+ */
 @Composable
 fun PattukalStartupOverlay(progress: () -> Float, modifier: Modifier = Modifier) {
+  if (rememberCinematicIntro()) {
+    CinematicIntroOverlay(progress, modifier)
+    return
+  }
   Box(
     modifier =
       modifier
@@ -147,6 +205,27 @@ fun PattukalStartupOverlay(progress: () -> Float, modifier: Modifier = Modifier)
     contentAlignment = Alignment.Center,
   ) {
     PattukalStartupLoader()
+  }
+}
+
+/**
+ * Hosts [CinematicIntroView]. The view draws its own pure-black background and its own closing reveal, so this
+ * layer adds no scrim and no fade. `progress` runs 1 -> 0 during the closing sequence; the view gets 1 - progress.
+ */
+@Composable
+private fun CinematicIntroOverlay(progress: () -> Float, modifier: Modifier) {
+  val lite = rememberLitePerformance()
+  Box(modifier = modifier.fillMaxSize().pointerInput(Unit) {}) {
+    AndroidView(
+      modifier = Modifier.fillMaxSize(),
+      factory = { context ->
+        CinematicIntroView(context).apply {
+          this.lite = lite
+          onOpeningComplete = { PattukalStartup.introHold.value = true }
+        }
+      },
+      update = { it.exit = 1f - progress() },
+    )
   }
 }
 

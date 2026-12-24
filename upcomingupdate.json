@@ -27,7 +27,13 @@
     "Rate Pattukal: a star-rating step after choosing your language, with optional feedback sent to us",
     "App updates keep downloading in the background with a notification showing progress, even if you press Back",
     "More liquid glass polish, with refined finishing, transparency and blur",
-    "Dedicated audio-only Podcasts library: discover multilingual shows, browse RSS episodes and play direct podcast audio through Pattukal's existing player, with custom artwork fallbacks."
+    "Dedicated audio-only Podcasts library: discover multilingual shows, browse RSS episodes and play direct podcast audio through Pattukal's existing player, with custom artwork fallbacks.",
+    "Navigation bar rebuilt in the BitChord style: a medium-sized floating liquid-glass bar with a lens selection pill. Press and hold a tab and the bubble follows your finger across the bar; let go to open that tab. Five tabs: Home, Explore, Podcasts, Library and Search. Song recognition now lives in the Explore top bar",
+    "Pattukal Recap is now one story combining the Echo Music Wrapped sections and BitChord's Replay layout: listening time, songs played, your #1 song, top artists, top songs, top albums, genres (when Last.fm is connected), listening habits, your biggest month, highlights and a personal summary card. Every number comes from your own listening history, and pages without data are left out",
+    "Spotify login ported from the latest Echo Music: full-screen sign-in with a mobile browser identity, popup handling, a cached fallback for the sign-in secret and a session that survives network hiccups",
+    "Podcasts: the separate Ramayana and Mahabharata buttons are gone. Ramayana and Mahabharata now sit among 12 organised rows (Motivation, Educational, Technology, Science, History & Culture, Interviews, Personal Development, Entertainment, Stories and more) with equal-size cards, filled from real podcast feeds",
+    "Christmas cinematic startup (1 Dec to 6 Jan, India time): a native 3D PATTUKAL logo reveal with red laser beams, a Santa hat, snow, sparks, a golden flare and a particle dissolve into the home screen. It closes only once the app is actually ready",
+    "Happy Christmas greeting on 25 December and Happy New Year greeting from 12:00 AM on 1 January (Indian Standard Time), shown once"
   ],
   "bug_fixes": [
     "Fixed the Settings Back button so you can leave Settings without the cross",
@@ -41,7 +47,9 @@
     "Fixed a crash when scrolling language songs back to the top",
     "Fixed system Back and the back gesture inside Settings",
     "Fixed the glitching edges of the liquid glass player background",
-    "Smoother, more stable playback and UI with less lag, plus many crash fixes"
+    "Smoother, more stable playback and UI with less lag, plus many crash fixes",
+    "AI companion no longer says the server is busy on the first try: requests now go one at a time and retry with a short wait when the free AI service is rate-limited",
+    "Google sign-in WebView fixed: it no longer restarts the app after login, handles popups and cancel properly, and saves the account reliably"
   ],
   "contributors": []
 }

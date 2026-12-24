@@ -171,6 +171,8 @@ private fun spawn(kind: String, w: Float, h: Float, anywhere: Boolean, d: Float,
 
 @Composable
 fun WinterEffectsOverlay() {
+  // Christmas Day and New Year's Day greeting (IST). Independent of the snow settings below.
+  SeasonalGreetingHost()
   val (winterOn, _) = rememberPreference(WinterEnabledKey, false)
   val (overlayOn, _) = rememberPreference(OverlayEnabledKey, true)
   val (kind, _) = rememberPreference(OverlayEffectKey, "snow")

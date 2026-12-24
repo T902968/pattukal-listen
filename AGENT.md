@@ -387,3 +387,14 @@ Ambient Mode keeps the existing album-art square and layers muted Canvas artwork
 - Cinema Mode's first stage is the inline video stage; it reuses the central artwork stage. "Watch video" in the player menu opens Cinema on this stage (`CinemaState.openVideo()`). Fullscreen is the same stage drawn edge to edge above the Cinema chrome, not a dialog or floating bubble; the original artwork view remains available as the final display mode.
 - Video matching searches YouTube Music's video catalog and accepts relevant music uploads whether or not they carry the official music-video flag. Match title and available artist metadata, reject unrelated variants (such as karaoke, reaction, and instrumental uploads unless named in the track), and allow a 30-second duration difference when both durations are known.
 - Audio quality is one global preference applied on Wi-Fi and mobile data. The existing addon-first resolver handles High/Lossless when an installed addon provides them; Data Saver continues to force Auto/OPUS. Do not promise a codec/bitrate unless the resolved stream reports it.
+
+
+## Recent additions (Dec 2026 update)
+
+- **Navigation:** `ui/component/FloatingNavBar.kt` wraps `ui/component/floatingtabbar/FloatingTabBar.kt` plus `GlassSelectionPill.kt` (BitChord port). Destinations come from `Screens.MainScreens`; `Screens.Explore` is routed to `ExploreScreen`. Recognition is a mic button in the Explore top bar.
+- **Recap:** `RecapScreen.kt` builds a `pages` list from real data; add new pages in `RecapSlides.kt` and list them there. `ReplayStats` is computed once from `eventsForPeriod`.
+- **Startup:** `PattukalStartupLoader.kt` chooses between the letter loader and `CinematicIntroView` (`isChristmasIntroSeason`). `PattukalStartup.homeReady` and `introHold` gate the closing sequence; `PattukalStartup.done` gates overlays that must wait.
+- **Seasonal greeting:** `SeasonalGreeting.kt`, hosted from `WinterEffectsOverlay`.
+- **Spotify / Google login:** `spotify/SpotifyAuth.kt`, `ui/screens/SpotifyLoginScreen.kt`, `SpotifyLoginWebView.kt` (needs `androidx.webkit`), `LoginScreen.kt`. Ported from Echo Music; keep them in step with upstream.
+- **Podcasts:** categories in `PodcastsScreen.kt` (`podcastCategories`) are filled live from the public podcast directory; no episode is hard-coded.
+- **AI companion:** `ui/buddy/BuddyBrain.kt` serialises requests and retries on 429/5xx with backoff.

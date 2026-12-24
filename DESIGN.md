@@ -94,7 +94,7 @@ Ambient Mode may layer muted Canvas video artwork inside the existing album-art 
 
 
 ## Sliding Liquid-Glass Navigation
-The bottom navigation uses one shared animated selection pill that slides between tabs inside the existing liquid-glass toolbar. Horizontal swipes select the adjacent tab; the selection pill is not duplicated into separate bubbles. Keep the existing translucent toolbar surface and compact tab labels.
+The bottom navigation is a medium-sized floating liquid-glass bar (`ui/component/floatingtabbar/`, ported from BitChord) with five tabs: Home, Explore, Podcasts, Library, Search. One lens-style selection pill slides between tabs. Pressing and holding a tab turns the pill into a bubble that follows the finger across the bar and selects the tab under it on release; a haptic tick marks each tab crossed. Sizing: 4dp pill inset, 24dp icons, 10sp labels, max width 520dp. The pill is plain (no lens) when glass is unsupported, on lite-performance mode, or below Android 13. Do not add a second selection indicator.
 
 ## Video Cinema Controls
 The Watch Video dialog expands to the available full-screen window in either portrait or landscape orientation. Keep playback controls overlaid at the bottom of the video: a seek timeline, current/total time, play/pause, and ten-second backward/forward actions. These controls stay synchronized with Pattukal's existing audio player.
@@ -108,3 +108,12 @@ The first Cinema Mode stage is Video and fills the existing central artwork stag
 ## Audio-only Podcasts
 
 The Podcasts destination is a dedicated discovery and listening screen, separate from the YouTube Music Home feed. Use a compact typography-led header, search field, horizontally grouped language/topic filters, and flat translucent show/episode rows. Publisher artwork is preferred; when absent, draw a title-led square fallback in Compose using the app's active accent and a dark neutral base. Episode taps must pass the RSS enclosure URL and episode metadata into the existing Media3 player connection. Do not add a video surface or a second player for podcasts.
+
+
+## Pattukal Recap
+
+Recap is a full-screen story (`RecapScreen.kt`, `RecapSlides.kt`, `RecapShare.kt`): segmented progress at the top, tap right or left to move, hold to pause, an animated drifting gradient background, and one large statistic per page. Pages are built from a list, and a page with no data behind it is left out rather than filled with placeholders. Genres appear only when Last.fm tags exist and say so on the page. The last page is the playable top-11 grid. Share renders a card from the same real numbers. The name is always "Pattukal Recap"; never show other apps' names in this UI.
+
+## Christmas startup and greetings
+
+From 1 December to 6 January (India time) the startup screen is `CinematicIntroView`, a native Canvas view hosted by `PattukalStartupOverlay`: pure black, 3D extruded gold-and-red PATTUKAL, a Santa hat on the P, red beams, snow, sparks, a golden flare, dark trees with red lights. The opening is fixed choreography that then holds; the closing (glow, particle dissolve, contracting light, reveal) starts only after the app reports ready. Outside that window, or with reduce-motion on, the original letter loader runs. No text other than the logo may appear on it. `SeasonalGreetingHost` shows a one-time Happy Christmas card on 25 December and Happy New Year card from 00:00 on 1 January (IST), after the startup screen is gone.
