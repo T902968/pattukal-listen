@@ -83,6 +83,8 @@ import androidx.compose.ui.unit.sp
 import androidx.navigation.NavController
 import coil3.compose.AsyncImage
 import echo.music.iad1tya.LocalDatabase
+import echo.music.iad1tya.utils.rememberPreference
+import echo.music.iad1tya.constants.AccountNameKey
 import echo.music.iad1tya.R
 import echo.music.iad1tya.ui.component.WinterVariant
 import echo.music.iad1tya.ui.component.glassSurface
@@ -257,6 +259,19 @@ fun RecapScreen(navController: NavController) {
   val totalMs by remember { database.getTotalPlayTimeInRange(from, to) }.collectAsState(initial = 0L)
   val minutes = ((totalMs ?: 0L) / 60000L)
   val replayStats by rememberReplayStats(from, to)
+  val albums by remember { database.mostPlayedAlbums(from, 5, 0, to) }.collectAsState(initial = emptyList())
+  val artistCount by remember { database.getUniqueArtistCountInRange(from, to) }.collectAsState(initial = 0)
+  val albumCount by remember { database.getUniqueAlbumCountInRange(from, to) }.collectAsState(initial = 0)
+  val (accountName, _) = rememberPreference(AccountNameKey, "")
+  // Genres exist only when Last.fm is connected (Pattukal's own history carries no genre tags).
+  val genres by produceState(emptyList<String>()) {
+    value = withContext(Dispatchers.IO) {
+      runCatching {
+        val json = database.tasteProfileDao.get()?.topGenresJson.orEmpty()
+        if (json.isBlank()) emptyList() else kotlinx.serialization.json.Json.decodeFromString<List<String>>(json)
+      }.getOrDefault(emptyList()).filter { it.isNotBlank() }.take(6)
+    }
+  }
   // Artist faces: artists stored from song metadata often have no picture yet. Fetch their page and save it.
   LaunchedEffect(artists) {
     artists.map { it.artist }
@@ -268,7 +283,14 @@ fun RecapScreen(navController: NavController) {
       }
   }
   val hasHistory = (songs?.size ?: 0) >= 3
-  val pageCount = if (hasHistory) 9 else 2
+  // The story is built from what the history can back up: a page without data behind it is left out.
+  val pages: List<String> = if (!hasHistory) listOf("welcome", "grid") else buildList {
+    add("opener"); add("minutes"); add("plays"); add("topSong"); add("artists"); add("songs")
+    if (albums.isNotEmpty()) add("albums")
+    if (genres.isNotEmpty()) add("genres")
+    add("clock"); add("months"); add("highlights"); add("summary"); add("grid")
+  }
+  val pageCount = pages.size
   var page by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableIntStateOf(0) }
   var paused by remember { androidx.compose.runtime.mutableStateOf(false) }
   val progress = remember { Animatable(0f) }
@@ -318,17 +340,20 @@ fun RecapScreen(navController: NavController) {
       label = "recap-page",
     ) { p ->
       Box(Modifier.fillMaxSize()) {
-        if (!hasHistory) {
-          if (p == 0) WrapWelcome() else WrappedGridPage(navController)
-        } else when (p) {
-          0 -> ReplayOpener(year, songs.orEmpty(), active = true)
-          1 -> WrapIntro(minutes, year, active = true)
-          2 -> WrapTopSong(songs?.firstOrNull(), active = true)
-          3 -> ReplayArtists(artists, active = true)
-          4 -> ReplaySongs(songs.orEmpty(), active = true)
-          5 -> ReplayClock(replayStats, active = true)
-          6 -> ReplayMonths(replayStats, active = true)
-          7 -> ReplaySummary(year, minutes, songs.orEmpty(), artists, replayStats, active = true)
+        when (pages.getOrElse(p) { "grid" }) {
+          "welcome" -> WrapWelcome()
+          "opener" -> ReplayOpener(year, songs.orEmpty(), active = true)
+          "minutes" -> WrapIntro(minutes, year, active = true)
+          "plays" -> RecapPlays(replayStats, artistCount, albumCount, active = true)
+          "topSong" -> WrapTopSong(songs?.firstOrNull(), active = true)
+          "artists" -> ReplayArtists(artists, active = true)
+          "songs" -> ReplaySongs(songs.orEmpty(), active = true)
+          "albums" -> RecapAlbums(albums, active = true)
+          "genres" -> RecapGenres(genres, active = true)
+          "clock" -> ReplayClock(replayStats, active = true)
+          "months" -> ReplayMonths(replayStats, active = true)
+          "highlights" -> RecapHighlights(replayStats, songs?.firstOrNull(), artists.firstOrNull(), active = true)
+          "summary" -> ReplaySummary(year, minutes, songs.orEmpty(), artists, replayStats, accountName, active = true)
           else -> WrappedGridPage(navController)
         }
       }
