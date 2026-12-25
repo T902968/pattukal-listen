@@ -376,9 +376,9 @@ fun RecapScreen(navController: NavController) {
           "months" -> ReplayMonths(replayStats, active = true)
           "highlights" -> RecapHighlights(replayStats, songs?.firstOrNull(), artists.firstOrNull(), active = true)
           "personality" -> personality?.let { RecapPersonalityPage(it, year) }
-          "card" -> RecapCollectiblePage(year, minutes, replayStats, songs?.firstOrNull(), artists.firstOrNull()?.artist, personality)
+          "card" -> RecapCollectiblePage(year, minutes, replayStats, songs?.firstOrNull(), artists.firstOrNull(), personality)
           "finale" -> RecapFinalePage(
-            year = year, minutes = minutes, topSong = songs?.firstOrNull(), topArtist = artists.firstOrNull()?.artist, personality = personality,
+            year = year, minutes = minutes, topSong = songs?.firstOrNull(), topArtist = artists.firstOrNull(), personality = personality,
             onReplay = { page = 0 },
             onPlayTopSongs = {
               val items = songs.orEmpty().map { it.toMediaMetadata().toMediaItem() }

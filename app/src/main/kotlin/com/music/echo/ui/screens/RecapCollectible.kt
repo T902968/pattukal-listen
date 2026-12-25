@@ -148,7 +148,7 @@ private fun CollectibleCard(
       1 -> listOf(Color(0xFF0F2027), Color(0xFF00796B), Color(0xFF203A43))
       else -> listOf(Color(0xFF42275A), Color(0xFFB24592), Color(0xFFF15F79))
     }
-  val image = if (variation == 1) topArtist?.thumbnailUrl ?: topSong?.song?.thumbnailUrl else topSong?.song?.thumbnailUrl
+  val image = if (variation == 1) topArtist?.artist?.thumbnailUrl ?: topSong?.song?.thumbnailUrl else topSong?.song?.thumbnailUrl
   Box(
     Modifier.fillMaxSize().padding(vertical = 6.dp)
       .pointerInput(Unit) {
@@ -204,7 +204,7 @@ private fun CollectibleCard(
           val (label, main, sub) =
             when (variation) {
               0 -> Triple("TOP SONG", topSong?.song?.title ?: "-", topSong?.artists?.joinToString { it.name }.orEmpty())
-              1 -> Triple("TOP ARTIST", topArtist?.name ?: "-", "${"%,d".format(minutes)} minutes this year")
+              1 -> Triple("TOP ARTIST", topArtist?.artist?.name ?: "-", "${"%,d".format(minutes)} minutes this year")
               else -> Triple("LISTENER TYPE", personality?.title ?: "Music lover", "${stats?.activeDays ?: 0} active days")
             }
           Text(label, color = CardSoft, fontSize = 11.sp, letterSpacing = 2.sp, fontWeight = FontWeight.Bold)
@@ -259,7 +259,7 @@ internal fun RecapFinalePage(
     Text("That was your $year.", color = Color.White, fontSize = 32.sp, fontWeight = FontWeight.Black, textAlign = TextAlign.Center)
     Spacer(Modifier.height(14.dp))
     topSong?.let { Text("Top song: ${it.song.title}", color = Color.White, fontSize = 16.sp, textAlign = TextAlign.Center) }
-    topArtist?.let { Text("Top artist: ${it.name}", color = Color.White, fontSize = 16.sp, textAlign = TextAlign.Center) }
+    topArtist?.let { Text("Top artist: ${it.artist.name}", color = Color.White, fontSize = 16.sp, textAlign = TextAlign.Center) }
     Text("${"%,d".format(minutes)} minutes of music", color = CardSoft, fontSize = 15.sp)
     personality?.let { Text(it.title, color = Color(0xFFFFD54F), fontSize = 18.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 6.dp)) }
     Spacer(Modifier.height(26.dp))
