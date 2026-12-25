@@ -83,9 +83,12 @@ fun HomeMusicCube(navController: NavController, fallback: List<Song>, mood: Stri
           val query =
             if (language == null) "bollywood hit songs"
             else "${language.query} ${if (mood.isNullOrBlank()) "hits" else "$mood songs"}"
-          echo.music.iad1tya.ui.component.HomeSongDedupe.claim(
-              echo.music.iad1tya.ui.component.fetchLanguageSongs(query), MAX_CUBE_SONGS
-            ).map { it.toPick() }
+          // The cube is composed first and must never come back empty because other rows already showed
+          // the same songs, so it takes its songs outright and just tells the other rows to skip them.
+          echo.music.iad1tya.ui.component.fetchLanguageSongs(query)
+            .take(MAX_CUBE_SONGS)
+            .onEach { echo.music.iad1tya.ui.component.HomeSongDedupe.claimId(it.id) }
+            .map { it.toPick() }
         }
       if (value.isNotEmpty()) HomeCache.put(cubeKey, value)
     }
