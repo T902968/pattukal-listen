@@ -85,7 +85,16 @@ fun HomeMusicCube(navController: NavController, fallback: List<Song>, mood: Stri
             else "${language.query} ${if (mood.isNullOrBlank()) "hits" else "$mood songs"}"
           // The cube is composed first and must never come back empty because other rows already showed
           // the same songs, so it takes its songs outright and just tells the other rows to skip them.
-          echo.music.iad1tya.ui.component.fetchLanguageSongs(query)
+          // Retry a few times: the first search often fails right at app start (network not ready), which
+          // used to leave the cube missing until the next refresh.
+          var found = echo.music.iad1tya.ui.component.fetchLanguageSongs(query)
+          var tries = 0
+          while (found.isEmpty() && tries < 3) {
+            tries++
+            delay(2500L)
+            found = echo.music.iad1tya.ui.component.fetchLanguageSongs(query)
+          }
+          found
             .take(MAX_CUBE_SONGS)
             .onEach { echo.music.iad1tya.ui.component.HomeSongDedupe.claimId(it.id) }
             .map { it.toPick() }
