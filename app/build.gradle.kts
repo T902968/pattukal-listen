@@ -353,7 +353,7 @@ dependencies {
   annotationProcessor("org.jetbrains.kotlin:kotlin-metadata-jvm:2.4.20")
 
   implementation(project(":innertube"))
-  implementation("com.github.MetrolistGroup.innertubex:innertubex-android:v0.14.0")
+  implementation("com.github.MetrolistGroup.innertubex:innertubex-android:v0.13.2")
 
   implementation(project(":lyrics"))
   implementation(project(":kugou"))
