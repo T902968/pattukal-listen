@@ -1341,10 +1341,10 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
         .setLoadControl(
           DefaultLoadControl.Builder()
             .setBufferDurationsMs(
-              360_000, // min buffer: 6 minutes (will fetch heavily ahead)
-              360_000, // max buffer: 6 minutes
-              150, // bufferForPlaybackMs: 150ms for near-instant zero-latency startup
-              500 // bufferForPlaybackAfterRebufferMs: 500ms
+              30_000, // min buffer: keep 30s ahead
+              90_000, // max buffer: 90s (a 6 min buffer made the crossfade/automix players fight the stream for bandwidth)
+              1_000, // bufferForPlaybackMs: start once 1s is buffered (150ms started too early and stalled)
+              3_000 // bufferForPlaybackAfterRebufferMs: resume after a stall with 3s so it does not stutter again
             )
             .setPrioritizeTimeOverSizeThresholds(true)
             .build()
@@ -4926,8 +4926,18 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
           for (i in 0..steps) {
             if (!isActive) break
 
+            // Wait while the user has paused. If the incoming track wants to play but never
+            // starts (slow stream, resolver error) give up after a few seconds instead of
+            // freezing the fade forever with the old track stuck at full volume.
+            var stalledMs = 0L
             while (!player.isPlaying && isActive) {
               delay(100)
+              stalledMs = if (player.playWhenReady) stalledMs + 100 else 0L
+              if (stalledMs >= 8000L) break
+            }
+            if (!player.isPlaying && player.playWhenReady) {
+              Timber.tag(TAG).w("Crossfade aborted: incoming track did not start in time")
+              break
             }
 
             if (
