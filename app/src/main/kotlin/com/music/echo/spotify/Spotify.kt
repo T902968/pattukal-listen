@@ -761,7 +761,59 @@ object Spotify {
 
   // ── Playlist detail (GQL: fetchPlaylist) ────────────────────────────
 
-  suspend fun playlist(playlistId: String): Result<SpotifyPlaylist> = runCatching {
+  // Spotify rotates the persisted-query hashes behind the GQL calls, which made imports fail with
+  // "PersistedQueryNotFound". When a GQL call fails for any reason other than being logged out or
+  // rate limited, fall back to the public REST endpoint, which has no hashes.
+  private fun shouldFallBackToRest(error: Throwable): Boolean =
+    !(error is SpotifyException && (error.statusCode == 401 || error.statusCode == 429))
+
+  suspend fun playlist(playlistId: String): Result<SpotifyPlaylist> {
+    val gql = playlistGql(playlistId)
+    val error = gql.exceptionOrNull() ?: return gql
+    if (!shouldFallBackToRest(error)) return gql
+    log("W", "playlist GQL failed (${error.message}), trying REST")
+    return runCatching {
+      authenticatedGet<SpotifyPlaylist>("playlists/$playlistId") {
+        parameter("fields", "id,name,description,images,owner(id,display_name,uri),tracks(total),collaborative")
+      }
+    }.fold(onSuccess = { Result.success(it) }, onFailure = { gql })
+  }
+
+  suspend fun playlistTracks(
+    playlistId: String,
+    limit: Int = 100,
+    offset: Int = 0,
+  ): Result<SpotifyPaging<SpotifyPlaylistTrack>> {
+    val gql = playlistTracksGql(playlistId, limit, offset)
+    val error = gql.exceptionOrNull() ?: return gql
+    if (!shouldFallBackToRest(error)) return gql
+    log("W", "playlistTracks GQL failed (${error.message}), trying REST")
+    return runCatching {
+      authenticatedGet<SpotifyPaging<SpotifyPlaylistTrack>>("playlists/$playlistId/tracks") {
+        parameter("limit", limit.coerceAtMost(100))
+        parameter("offset", offset)
+        parameter("market", "from_token")
+      }
+    }.fold(onSuccess = { Result.success(it) }, onFailure = { gql })
+  }
+
+  suspend fun likedSongs(
+    limit: Int = 50,
+    offset: Int = 0,
+  ): Result<SpotifyPaging<SpotifySavedTrack>> {
+    val gql = likedSongsGql(limit, offset)
+    val error = gql.exceptionOrNull() ?: return gql
+    if (!shouldFallBackToRest(error)) return gql
+    log("W", "likedSongs GQL failed (${error.message}), trying REST")
+    return runCatching {
+      authenticatedGet<SpotifyPaging<SpotifySavedTrack>>("me/tracks") {
+        parameter("limit", limit.coerceAtMost(50))
+        parameter("offset", offset)
+      }
+    }.fold(onSuccess = { Result.success(it) }, onFailure = { gql })
+  }
+
+  private suspend fun playlistGql(playlistId: String): Result<SpotifyPlaylist> = runCatching {
     val vars = buildJsonObject {
       put("uri", "spotify:playlist:$playlistId")
       put("offset", 0)
@@ -803,7 +855,7 @@ object Spotify {
     )
   }
 
-  suspend fun playlistTracks(
+  private suspend fun playlistTracksGql(
     playlistId: String,
     limit: Int = 100,
     offset: Int = 0,
@@ -953,7 +1005,7 @@ object Spotify {
 
   // ── Liked Songs (GQL: fetchLibraryTracks) ───────────────────────────
 
-  suspend fun likedSongs(
+  private suspend fun likedSongsGql(
     limit: Int = 50,
     offset: Int = 0,
   ): Result<SpotifyPaging<SpotifySavedTrack>> = runCatching {

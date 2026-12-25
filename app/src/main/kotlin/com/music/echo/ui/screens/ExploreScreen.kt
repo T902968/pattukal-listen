@@ -37,6 +37,8 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -51,6 +53,19 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import coil3.compose.AsyncImage
+import echo.music.iad1tya.ui.screens.explore.ExploreShortsPlayer
+import echo.music.iad1tya.viewmodels.ExploreShortsViewModel
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.navigation.NavController
 import androidx.navigation.compose.currentBackStackEntryAsState
@@ -82,6 +97,7 @@ fun ExploreScreen(
   navController: NavController,
   exploreViewModel: ExploreViewModel = hiltViewModel(),
   chartsViewModel: ChartsViewModel = hiltViewModel(),
+  shortsViewModel: ExploreShortsViewModel = hiltViewModel(),
 ) {
   val menuState = LocalMenuState.current
   val haptic = LocalHapticFeedback.current
@@ -95,6 +111,14 @@ fun ExploreScreen(
 
   val coroutineScope = rememberCoroutineScope()
   val scrollState = rememberScrollState()
+  val shorts by shortsViewModel.shorts.collectAsState()
+  val shortsLoading by shortsViewModel.shortsLoading.collectAsState()
+  val exploreArtists by shortsViewModel.artists.collectAsState()
+  var shortsStartIndex by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<Int?>(null) }
+  LaunchedEffect(Unit) {
+    shortsViewModel.loadShorts()
+    shortsViewModel.loadArtists()
+  }
 
   val backStackEntry by navController.currentBackStackEntryAsState()
   val scrollToTop by
@@ -123,6 +147,12 @@ fun ExploreScreen(
         Modifier.height(
           LocalPlayerAwareWindowInsets.current.asPaddingValues().calculateTopPadding(),
         ),
+      )
+
+      ExploreShortsRow(
+        shorts = shorts,
+        loading = shortsLoading,
+        onClick = { shortsStartIndex = it },
       )
 
       if (isChartsLoading || chartsPage == null || explorePage == null) {
@@ -393,21 +423,63 @@ fun ExploreScreen(
             title = stringResource(R.string.mood_and_genres),
             onClick = { navController.navigate("mood_and_genres") },
           )
-          LazyHorizontalGrid(
-            rows = GridCells.Fixed(4),
-            contentPadding = PaddingValues(6.dp),
-            modifier = Modifier.height((MoodAndGenresButtonHeight + 12.dp) * 4 + 12.dp),
+          Column(
+            modifier = Modifier.padding(horizontal = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
           ) {
-            items(moodAndGenres) {
-              MoodAndGenresButton(
-                title = it.title,
-                onClick = {
-                  navController.navigate(
-                    "youtube_browse/${it.endpoint.browseId}?params=${it.endpoint.params}"
+            moodAndGenres.take(10).chunked(2).forEachIndexed { rowIndex, pair ->
+              Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                pair.forEachIndexed { col, item ->
+                  MoodCard(
+                    title = item.title,
+                    color = MoodCardColors[(rowIndex * 2 + col) % MoodCardColors.size],
+                    tilt = if ((rowIndex + col) % 2 == 0) 14f else -12f,
+                    onClick = {
+                      navController.navigate(
+                        "youtube_browse/${item.endpoint.browseId}?params=${item.endpoint.params}"
+                      )
+                    },
+                    modifier = Modifier.weight(1f),
                   )
-                },
-                modifier = Modifier.padding(6.dp).width(180.dp),
-              )
+                }
+                if (pair.size == 1) Spacer(Modifier.weight(1f))
+              }
+            }
+          }
+        }
+
+        if (exploreArtists.isNotEmpty()) {
+          NavigationTitle(title = "Artists")
+          LazyRow(
+            contentPadding = PaddingValues(horizontal = 12.dp),
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
+          ) {
+            items(exploreArtists, key = { it.id }) { artist ->
+              Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                modifier =
+                  Modifier.width(92.dp).clip(RoundedCornerShape(12.dp)).clickable {
+                    navController.navigate("artist/${artist.id}")
+                  },
+              ) {
+                AsyncImage(
+                  model = artist.thumbnail,
+                  contentDescription = artist.name,
+                  contentScale = ContentScale.Crop,
+                  modifier =
+                    Modifier.size(84.dp)
+                      .clip(CircleShape)
+                      .background(MaterialTheme.colorScheme.surfaceContainerHigh),
+                )
+                Spacer(Modifier.height(6.dp))
+                Text(
+                  text = artist.name,
+                  style = MaterialTheme.typography.labelLarge,
+                  maxLines = 2,
+                  overflow = TextOverflow.Ellipsis,
+                  textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                )
+              }
             }
           }
         }
@@ -418,6 +490,125 @@ fun ExploreScreen(
           LocalPlayerAwareWindowInsets.current.asPaddingValues().calculateBottomPadding()
         )
       )
+    }
+
+    shortsStartIndex?.let { start ->
+      if (shorts.isNotEmpty()) {
+        ExploreShortsPlayer(
+          shorts = shorts,
+          startIndex = start.coerceIn(0, shorts.lastIndex),
+          musicPlayer = playerConnection.player,
+          onUnavailable = shortsViewModel::markUnavailable,
+          onClose = { shortsStartIndex = null },
+        )
+      }
+    }
+  }
+}
+
+private val MoodCardColors =
+  listOf(
+    Color(0xFFDC148C), Color(0xFF1E3264), Color(0xFF8D67AB), Color(0xFFB06239),
+    Color(0xFFB02897), Color(0xFF0D7377), Color(0xFFE8115B), Color(0xFF477D95),
+    Color(0xFFBA5D07), Color(0xFF503750),
+  )
+
+@Composable
+private fun MoodCard(
+  title: String,
+  color: Color,
+  tilt: Float,
+  onClick: () -> Unit,
+  modifier: Modifier = Modifier,
+) {
+  Box(
+    modifier =
+      modifier.height(104.dp).clip(RoundedCornerShape(10.dp)).background(color).clickable(onClick = onClick)
+  ) {
+    Text(
+      text = title,
+      color = Color.White,
+      fontWeight = FontWeight.Bold,
+      style = MaterialTheme.typography.titleMedium,
+      maxLines = 2,
+      overflow = TextOverflow.Ellipsis,
+      modifier = Modifier.padding(14.dp).fillMaxWidth(0.6f),
+    )
+    Box(
+      modifier =
+        Modifier.align(Alignment.BottomEnd)
+          .padding(end = 0.dp, bottom = 0.dp)
+          .graphicsLayer {
+            rotationZ = tilt
+            translationX = 18.dp.toPx()
+            translationY = 14.dp.toPx()
+          }
+          .size(76.dp)
+          .clip(RoundedCornerShape(8.dp))
+          .background(
+            Brush.linearGradient(listOf(Color.White.copy(alpha = 0.35f), Color.Black.copy(alpha = 0.25f)))
+          ),
+      contentAlignment = Alignment.Center,
+    ) {
+      Icon(
+        painter = painterResource(R.drawable.music_note),
+        contentDescription = null,
+        tint = Color.White.copy(alpha = 0.85f),
+        modifier = Modifier.size(34.dp),
+      )
+    }
+  }
+}
+
+@Composable
+private fun ExploreShortsRow(
+  shorts: List<echo.music.iad1tya.viewmodels.ExploreShort>,
+  loading: Boolean,
+  onClick: (Int) -> Unit,
+) {
+  if (shorts.isEmpty() && !loading) return
+  LazyRow(
+    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+    horizontalArrangement = Arrangement.spacedBy(12.dp),
+  ) {
+    if (shorts.isEmpty()) {
+      items(3) {
+        Box(
+          Modifier.width(150.dp)
+            .height(240.dp)
+            .clip(RoundedCornerShape(16.dp))
+            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+        )
+      }
+    } else {
+      itemsIndexed(shorts, key = { _, it -> it.id }) { index, short ->
+        Box(
+          Modifier.width(150.dp)
+            .height(240.dp)
+            .clip(RoundedCornerShape(16.dp))
+            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+            .clickable { onClick(index) }
+        ) {
+          AsyncImage(
+            model = short.thumbnail,
+            contentDescription = short.title,
+            contentScale = ContentScale.Crop,
+            modifier = Modifier.fillMaxSize(),
+          )
+          Box(
+            Modifier.fillMaxSize()
+              .background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.7f)), startY = 300f))
+          )
+          Text(
+            text = short.tag,
+            color = Color.White,
+            fontWeight = FontWeight.Bold,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.align(Alignment.BottomStart).padding(10.dp),
+          )
+        }
+      }
     }
   }
 }

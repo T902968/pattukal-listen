@@ -33,7 +33,22 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import android.content.Context
+import androidx.compose.ui.platform.LocalContext
+import coil3.SingletonImageLoader
 import coil3.compose.AsyncImage
+import coil3.request.ImageRequest
+import coil3.size.Size
+import echo.music.iad1tya.ui.utils.resize
+import java.util.concurrent.ConcurrentHashMap
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import com.music.innertube.YouTube
 import com.music.innertube.models.SongItem
 import com.music.innertube.models.WatchEndpoint
@@ -189,6 +204,7 @@ fun LanguageSongRows(refreshKey: Any?, mood: String? = null) {
   val languages = remember(raw) { parseMusicLanguages(raw) }
   if (languages.isEmpty()) return
   val playerConnection = LocalPlayerConnection.current ?: return
+  val context = LocalContext.current
 
   val first = languages.first()
   val second = languages.getOrNull(1)
@@ -215,7 +231,10 @@ fun LanguageSongRows(refreshKey: Any?, mood: String? = null) {
             .awaitAll()
             .filter { it.second.isNotEmpty() }
         }
-      if (value.isNotEmpty()) HomeCache.put(cacheKey, value)
+      if (value.isNotEmpty()) {
+        HomeCache.put(cacheKey, value)
+        value.forEach { HomeRowLoader.prefetchThumbnails(context, it.second) }
+      }
     }
 
   rows.forEach { (title, songs) -> SongCardRow(title = title, songs = songs) }
@@ -253,6 +272,81 @@ private val HomeCatalogue =
 /** How many extra rows can exist before the catalogue (plus language rows) repeats. */
 fun maxMorePlaylistRows(languageCount: Int): Int = HomeCatalogue.size + (HomeCatalogue.size / 4) * languageCount.coerceAtLeast(0)
 
+private class MoreRowSpec(val title: String, val query: String)
+
+private fun morePlaylistSpec(index: Int, languages: List<MusicLanguageOption>): MoreRowSpec {
+  val languageSlot = languages.isNotEmpty() && index % 5 == 4
+  val catalogueIndex = index - (if (languages.isEmpty()) 0 else index / 5)
+  if (languageSlot) {
+    val language = languages[(index / 5) % languages.size]
+    val suffix = listOf("hits", "new", "popular", "top").let { it[(index / 5) % it.size] }
+    return MoreRowSpec("${language.label} picks", "${language.query} $suffix")
+  }
+  val (title, query) = HomeCatalogue[catalogueIndex.coerceAtLeast(0) % HomeCatalogue.size]
+  return MoreRowSpec(title, query)
+}
+
+/**
+ * Loads the lower Home rows ahead of time instead of when the user scrolls to them. Every load goes through one
+ * place: finished rows live in [HomeCache], a row that is already being fetched is shared (no duplicate request),
+ * and at most three searches run at once. Artwork of a finished row is queued on the Coil loader with the same
+ * request the cards use, so the cards find it in cache.
+ */
+object HomeRowLoader {
+  private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+  private val gate = Semaphore(3)
+  private val inFlight = ConcurrentHashMap<String, Deferred<List<SongItem>>>()
+
+  /** Queues the first [max] thumbnails of [songs] on the shared Coil loader (memory + disk cache). */
+  fun prefetchThumbnails(context: Context, songs: List<SongItem>, max: Int = 8) {
+    val app = context.applicationContext
+    val loader = SingletonImageLoader.get(app)
+    songs.asSequence().map { it.thumbnail }.filter { it.isNotBlank() }.distinct().take(max).forEach { url ->
+      loader.enqueue(ImageRequest.Builder(app).data(url.resize(360, 360)).size(Size(360, 360)).build())
+    }
+  }
+
+  /** Returns the row for [index], from cache, from a request already running, or by starting one. */
+  suspend fun loadMoreRow(context: Context, raw: String, index: Int, refreshKey: Any?): List<SongItem> {
+    val key = "more|$raw|$index|$refreshKey"
+    HomeCache.get<List<SongItem>>(key)?.let { return it }
+    val spec = morePlaylistSpec(index, parseMusicLanguages(raw))
+    HomeSongDedupe.reset(refreshKey)
+    val app = context.applicationContext
+    val job =
+      inFlight.computeIfAbsent(key) { k ->
+        scope.async(start = CoroutineStart.LAZY) {
+          try {
+            gate.withPermit {
+              val found = HomeSongDedupe.claim(fetchLanguageSongs(spec.query).shuffled(), 16)
+              if (found.isNotEmpty()) {
+                HomeCache.put(k, found)
+                prefetchThumbnails(app, found)
+              }
+              found
+            }
+          } finally {
+            inFlight.remove(k)
+          }
+        }
+      }
+    job.start()
+    return try {
+      job.await()
+    } catch (e: CancellationException) {
+      throw e
+    } catch (e: Exception) {
+      emptyList()
+    }
+  }
+
+  /** Starts loading rows 0 until [count] in the background, three at a time. Safe to call repeatedly. */
+  fun prefetchMoreRows(context: Context, raw: String, refreshKey: Any?, count: Int) {
+    val app = context.applicationContext
+    for (i in 0 until count) scope.launch { loadMoreRow(app, raw, i, refreshKey) }
+  }
+}
+
 /**
  * One more row for the Home list. [index] picks the row from the catalogue; every fifth row is the user's language
  * instead. Songs already shown in any other Home row are skipped, so nothing repeats.
@@ -261,23 +355,13 @@ fun maxMorePlaylistRows(languageCount: Int): Int = HomeCatalogue.size + (HomeCat
 fun MorePlaylistRow(index: Int, refreshKey: Any?) {
   val (raw, _) = rememberPreference(MusicLanguagesKey, defaultValue = "")
   val languages = remember(raw) { parseMusicLanguages(raw) }
-  HomeSongDedupe.reset(refreshKey)
-  val languageSlot = languages.isNotEmpty() && index % 5 == 4
-  val catalogueIndex = index - (if (languages.isEmpty()) 0 else index / 5)
-  val (title, query) =
-    if (languageSlot) {
-      val language = languages[(index / 5) % languages.size]
-      "${language.label} picks" to "${language.query} ${listOf("hits", "new", "popular", "top").let { it[(index / 5) % it.size] }}"
-    } else {
-      HomeCatalogue[catalogueIndex.coerceAtLeast(0) % HomeCatalogue.size]
-    }
+  val context = LocalContext.current
+  val title = morePlaylistSpec(index, languages).title
   val cacheKey = "more|$raw|$index|$refreshKey"
   val songs by
     produceState<List<SongItem>>(initialValue = HomeCache.get(cacheKey) ?: emptyList(), raw, index, refreshKey) {
       HomeCache.get<List<SongItem>>(cacheKey)?.let { value = it; return@produceState }
-      val found = HomeSongDedupe.claim(fetchLanguageSongs(query).shuffled(), 16)
-      value = found
-      if (found.isNotEmpty()) HomeCache.put(cacheKey, found)
+      value = HomeRowLoader.loadMoreRow(context, raw, index, refreshKey)
     }
   if (songs.isNotEmpty()) SongCardRow(title = title, songs = songs)
 }

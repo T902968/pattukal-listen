@@ -288,9 +288,31 @@ fun RecapScreen(navController: NavController) {
     add("opener"); add("minutes"); add("plays"); add("topSong"); add("artists"); add("songs")
     if (albums.isNotEmpty()) add("albums")
     if (genres.isNotEmpty()) add("genres")
-    add("clock"); add("months"); add("highlights"); add("summary"); add("grid")
+    add("clock"); add("months"); add("highlights")
+    if (recapPersonality(replayStats) != null) add("personality")
+    add("card"); add("summary"); add("finale"); add("grid")
   }
   val pageCount = pages.size
+  val shareContext = LocalContext.current
+  val shareScope = rememberCoroutineScope()
+  val personality = recapPersonality(replayStats)
+  val doShare: () -> Unit = {
+    val list = songs.orEmpty()
+    shareScope.launch {
+      runCatching {
+        RecapShare.share(
+          context = shareContext,
+          year = year,
+          minutes = minutes,
+          daysElapsed = LocalDate.now().dayOfYear,
+          songs = list.map { it.song.title to it.artists.joinToString { a -> a.name } },
+          artists = artists.mapNotNull { it.artist.name },
+          artworkUrl = list.firstOrNull()?.song?.thumbnailUrl,
+        )
+      }.onFailure { Toast.makeText(shareContext, "Couldn't create the card", Toast.LENGTH_SHORT).show() }
+    }
+  }
+  val playerConn = LocalPlayerConnection.current
   var page by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableIntStateOf(0) }
   var paused by remember { androidx.compose.runtime.mutableStateOf(false) }
   val progress = remember { Animatable(0f) }
@@ -353,6 +375,18 @@ fun RecapScreen(navController: NavController) {
           "clock" -> ReplayClock(replayStats, active = true)
           "months" -> ReplayMonths(replayStats, active = true)
           "highlights" -> RecapHighlights(replayStats, songs?.firstOrNull(), artists.firstOrNull(), active = true)
+          "personality" -> personality?.let { RecapPersonalityPage(it, year) }
+          "card" -> RecapCollectiblePage(year, minutes, replayStats, songs?.firstOrNull(), artists.firstOrNull()?.artist, personality)
+          "finale" -> RecapFinalePage(
+            year = year, minutes = minutes, topSong = songs?.firstOrNull(), topArtist = artists.firstOrNull()?.artist, personality = personality,
+            onReplay = { page = 0 },
+            onPlayTopSongs = {
+              val items = songs.orEmpty().map { it.toMediaMetadata().toMediaItem() }
+              if (items.isNotEmpty()) playerConn?.playQueue(ListQueue(title = "Pattukal Recap $year", items = items))
+            },
+            onShare = doShare,
+            onHome = { navController.navigate(Screens.Home.route) { popUpTo(Screens.Home.route) } },
+          )
           "summary" -> ReplaySummary(year, minutes, songs.orEmpty(), artists, replayStats, accountName, active = true)
           else -> WrappedGridPage(navController)
         }

@@ -852,6 +852,16 @@ fun HomeScreen(
     var extraPlaylistCount by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableIntStateOf(6) }
     val languageCountForRows = remember(languagesRawForRows) { echo.music.iad1tya.ui.component.parseMusicLanguages(languagesRawForRows).size }
 
+    // Prepare the below-the-fold rows (and their artwork) as soon as Home opens, so scrolling never triggers the first load.
+    val prefetchContext = LocalContext.current
+    LaunchedEffect(languagesRawForRows, refreshCount, selectedChip == null, podcastsOnly) {
+        if (!podcastsOnly && selectedChip == null) {
+            echo.music.iad1tya.ui.component.HomeRowLoader.prefetchMoreRows(
+                prefetchContext, languagesRawForRows, refreshCount, extraPlaylistCount
+            )
+        }
+    }
+
     LaunchedEffect(Unit) {
         snapshotFlow {
             lazylistState.layoutInfo
@@ -1338,7 +1348,13 @@ fun HomeScreen(
                 ) {
 
                     item {
+                      Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                        echo.music.iad1tya.ui.component.RecapPill(
+                            navController,
+                            Modifier.padding(start = 16.dp, top = 8.dp, bottom = 4.dp),
+                        )
                         ChipsRow(
+                            modifier = Modifier.weight(1f),
                             chips =
                                 homePage
                                     ?.chips
@@ -1357,6 +1373,7 @@ fun HomeScreen(
                                 viewModel.toggleChip(it)
                             }
                         )
+                      }
                     }
 
                     if (!podcastsOnly) {
@@ -1390,7 +1407,6 @@ fun HomeScreen(
                     item(key = "winter_extras") {
                         echo.music.iad1tya.ui.component.MysteryCapsule()
                         echo.music.iad1tya.ui.component.TimeFoldEntry()
-                        echo.music.iad1tya.ui.component.RecapEntry(navController)
                     }
 
                     item(key = "taste_ai_rows") {

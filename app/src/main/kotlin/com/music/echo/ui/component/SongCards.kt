@@ -3,6 +3,7 @@ package echo.music.iad1tya.ui.component
 import android.content.Context
 import android.widget.Toast
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -139,7 +140,7 @@ fun SongCardRow(title: String, songs: List<SongItem>, subtitle: String? = null) 
                 },
               )
           ) {
-            Box(Modifier.size(140.dp).clip(RoundedCornerShape(16.dp))) {
+            Box(Modifier.size(140.dp).clip(RoundedCornerShape(16.dp)).background(MaterialTheme.colorScheme.surfaceVariant)) {
               AsyncImage(
                 model =
                   coil3.request.ImageRequest.Builder(context)
@@ -148,6 +149,8 @@ fun SongCardRow(title: String, songs: List<SongItem>, subtitle: String? = null) 
                     .build(),
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
+                placeholder = androidx.compose.ui.graphics.painter.ColorPainter(MaterialTheme.colorScheme.surfaceVariant),
+                error = androidx.compose.ui.graphics.painter.ColorPainter(MaterialTheme.colorScheme.surfaceContainerHighest),
                 modifier = Modifier.fillMaxWidth().height(140.dp),
               )
             }
