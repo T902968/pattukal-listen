@@ -3491,6 +3491,28 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
     }
   }
 
+  @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
+  private var vibeingEngine: echo.music.iad1tya.playback.vibeing.VibeingEngine? = null
+
+  /**
+   * Vibeing Together: returns the two-ear engine, creating it (and pausing normal playback) on first use. The engine
+   * reuses this service's stream resolver and cache, so both ears play exactly what the main player could play.
+   */
+  @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
+  fun openVibeing(): echo.music.iad1tya.playback.vibeing.VibeingEngine {
+    vibeingEngine?.let { return it }
+    runCatching { player.pause() }
+    return echo.music.iad1tya.playback.vibeing.VibeingEngine(this, createDataSourceFactory()).also {
+      vibeingEngine = it
+    }
+  }
+
+  @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
+  fun closeVibeing() {
+    vibeingEngine?.release()
+    vibeingEngine = null
+  }
+
   private fun createDataSourceFactory(): DataSource.Factory {
     return ResolvingDataSource.Factory(DefaultDataSource.Factory(this, createCacheDataSource())) {
       dataSpec ->
@@ -3952,6 +3974,7 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
 
   override fun onDestroy() {
     isRunning = false
+    closeVibeing()
     releasePrebuffered()
 
     try {
