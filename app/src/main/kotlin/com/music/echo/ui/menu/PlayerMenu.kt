@@ -699,6 +699,30 @@ fun PlayerMenu(
                 )
               )
             }
+            // Vibeing Together: second option, coloured so it stands out.
+            add(
+              Material3MenuItemData(
+                title = { Text(text = "VIBEING TOGETHER", fontWeight = androidx.compose.ui.text.font.FontWeight.ExtraBold) },
+                description = { Text(text = "Two songs, one headset: left ear and right ear") },
+                icon = {
+                  Icon(
+                    painter = painterResource(R.drawable.graphic_eq),
+                    contentDescription = null,
+                    modifier = Modifier.size(24.dp),
+                    tint = androidx.compose.ui.graphics.Color(0xFFFF4081)
+                  )
+                },
+                cardColors =
+                  androidx.compose.material3.CardDefaults.cardColors(
+                    containerColor = androidx.compose.ui.graphics.Color(0xFF7C4DFF).copy(alpha = 0.28f)
+                  ),
+                onClick = {
+                  navController.navigate("vibeing")
+                  playerBottomSheetState.collapseSoft()
+                  onDismiss()
+                }
+              )
+            )
             if (artists.isNotEmpty()) {
               add(
                 Material3MenuItemData(

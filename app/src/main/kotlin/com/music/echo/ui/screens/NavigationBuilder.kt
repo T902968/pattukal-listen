@@ -368,6 +368,7 @@ fun NavGraphBuilder.navigationBuilder(
   }
 
   composable("recap") { echo.music.iad1tya.ui.screens.RecapScreen(navController) }
+  composable("vibeing") { echo.music.iad1tya.ui.screens.VibeingScreen(navController) }
   composable("settings/overlay") {
     echo.music.iad1tya.ui.screens.settings.OverlaySettings(navController, scrollBehavior)
   }
