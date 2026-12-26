@@ -213,10 +213,20 @@ fun LanguageSongRows(refreshKey: Any?, mood: String? = null) {
   val rows by
     produceState<List<Pair<String, List<SongItem>>>>(initialValue = HomeCache.get(cacheKey) ?: emptyList(), raw, refreshKey, mood) {
       HomeCache.get<List<Pair<String, List<SongItem>>>>(cacheKey)?.let { value = it; return@produceState }
+      // Show the rows from the last visit immediately; fresh ones are fetched in the background for next time.
+      val diskName = "lang|$raw|$mood"
+      val saved =
+        withContext(Dispatchers.IO) { HomeDiskCache.load(context, diskName) }
+          .map { (t, l) -> t to HomeSongDedupe.claim(l, 14) }
+          .filter { it.second.isNotEmpty() }
+      if (saved.isNotEmpty()) {
+        value = saved
+        HomeCache.put(cacheKey, saved)
+      }
       val suffixes =
         if (mood.isNullOrBlank()) listOf("new", "hits", "top", "popular", "latest", "trending").shuffled()
         else listOf("$mood songs", "$mood hits")
-      value =
+      val fresh =
         coroutineScope {
           listOf(
               async {
@@ -231,9 +241,13 @@ fun LanguageSongRows(refreshKey: Any?, mood: String? = null) {
             .awaitAll()
             .filter { it.second.isNotEmpty() }
         }
-      if (value.isNotEmpty()) {
-        HomeCache.put(cacheKey, value)
-        value.forEach { HomeRowLoader.prefetchThumbnails(context, it.second) }
+      if (fresh.isNotEmpty()) {
+        withContext(Dispatchers.IO) { HomeDiskCache.save(context, diskName, fresh) }
+        if (saved.isEmpty()) {
+          value = fresh
+          HomeCache.put(cacheKey, fresh)
+          fresh.forEach { HomeRowLoader.prefetchThumbnails(context, it.second) }
+        }
       }
     }
 
@@ -361,7 +375,18 @@ fun MorePlaylistRow(index: Int, refreshKey: Any?) {
   val songs by
     produceState<List<SongItem>>(initialValue = HomeCache.get(cacheKey) ?: emptyList(), raw, index, refreshKey) {
       HomeCache.get<List<SongItem>>(cacheKey)?.let { value = it; return@produceState }
-      value = HomeRowLoader.loadMoreRow(context, raw, index, refreshKey)
+      val diskName = "more|$raw|$index"
+      val saved =
+        HomeSongDedupe.claim(withContext(Dispatchers.IO) { HomeDiskCache.loadSongs(context, diskName) }, 16)
+      if (saved.isNotEmpty()) {
+        value = saved
+        HomeCache.put(cacheKey, saved)
+      }
+      val fresh = HomeRowLoader.loadMoreRow(context, raw, index, refreshKey)
+      if (fresh.isNotEmpty()) {
+        withContext(Dispatchers.IO) { HomeDiskCache.saveSongs(context, diskName, fresh) }
+        if (saved.isEmpty()) value = fresh
+      }
     }
   if (songs.isNotEmpty()) SongCardRow(title = title, songs = songs)
 }

@@ -24,6 +24,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import echo.music.iad1tya.ui.component.HomeCache
+import echo.music.iad1tya.ui.component.HomeDiskCache
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -74,32 +75,43 @@ fun HomeMusicCube(navController: NavController, fallback: List<Song>, mood: Stri
   val picks = remember(rawPicks) { decodeCubePicks(rawPicks) }
   val language = remember(rawLang) { parseMusicLanguages(rawLang).firstOrNull() }
   val cubeKey = "cube|${language?.code}|$mood"
+  val context = androidx.compose.ui.platform.LocalContext.current
   val langSongs by
     produceState<List<CubePick>>(HomeCache.get(cubeKey) ?: emptyList(), language?.code, picks.isEmpty(), mood) {
       HomeCache.get<List<CubePick>>(cubeKey)?.let { value = it; return@produceState }
-      value =
-        if (picks.isNotEmpty()) emptyList()
-        else {
-          val query =
-            if (language == null) "bollywood hit songs"
-            else "${language.query} ${if (mood.isNullOrBlank()) "hits" else "$mood songs"}"
-          // The cube is composed first and must never come back empty because other rows already showed
-          // the same songs, so it takes its songs outright and just tells the other rows to skip them.
-          // Retry a few times: the first search often fails right at app start (network not ready), which
-          // used to leave the cube missing until the next refresh.
-          var found = echo.music.iad1tya.ui.component.fetchLanguageSongs(query)
-          var tries = 0
-          while (found.isEmpty() && tries < 3) {
-            tries++
-            delay(2500L)
-            found = echo.music.iad1tya.ui.component.fetchLanguageSongs(query)
-          }
-          found
-            .take(MAX_CUBE_SONGS)
-            .onEach { echo.music.iad1tya.ui.component.HomeSongDedupe.claimId(it.id) }
-            .map { it.toPick() }
+      if (picks.isNotEmpty()) {
+        value = emptyList()
+        return@produceState
+      }
+      // The cube from the last visit appears at once; fresh songs are fetched behind it for the next start.
+      val diskName = "cube|${language?.code}|$mood"
+      val saved =
+        withContext(Dispatchers.IO) { HomeDiskCache.loadSongs(context, diskName) }.take(MAX_CUBE_SONGS).map { it.toPick() }
+      if (saved.isNotEmpty()) {
+        saved.forEach { echo.music.iad1tya.ui.component.HomeSongDedupe.claimId(it.id) }
+        value = saved
+        HomeCache.put(cubeKey, saved)
+      }
+      val query =
+        if (language == null) "bollywood hit songs"
+        else "${language.query} ${if (mood.isNullOrBlank()) "hits" else "$mood songs"}"
+      // Retry a few times: the first search often fails right at app start (network not ready).
+      var found = echo.music.iad1tya.ui.component.fetchLanguageSongs(query)
+      var tries = 0
+      while (found.isEmpty() && tries < 3) {
+        tries++
+        delay(2500L)
+        found = echo.music.iad1tya.ui.component.fetchLanguageSongs(query)
+      }
+      val fresh = found.take(MAX_CUBE_SONGS)
+      if (fresh.isNotEmpty()) {
+        withContext(Dispatchers.IO) { HomeDiskCache.saveSongs(context, diskName, fresh) }
+        if (saved.isEmpty()) {
+          fresh.forEach { echo.music.iad1tya.ui.component.HomeSongDedupe.claimId(it.id) }
+          value = fresh.map { it.toPick() }
+          HomeCache.put(cubeKey, value)
         }
-      if (value.isNotEmpty()) HomeCache.put(cubeKey, value)
+      }
     }
   val songs =
     when {
