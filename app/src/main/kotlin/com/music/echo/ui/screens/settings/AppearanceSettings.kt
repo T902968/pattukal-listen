@@ -300,7 +300,9 @@ fun AppearanceSettings(
 
   val availableMiniPlayerBackgroundStyles =
     availableBackgroundStyles.filter {
-      it != PlayerBackgroundStyle.APPLE_MUSIC && it != PlayerBackgroundStyle.GRADIENT
+      it != PlayerBackgroundStyle.APPLE_MUSIC &&
+        it != PlayerBackgroundStyle.GRADIENT &&
+        it != PlayerBackgroundStyle.VINYL_TURNTABLE
     }
 
   val (defaultChip, onDefaultChipChange) =
@@ -532,6 +534,7 @@ fun AppearanceSettings(
           PlayerBackgroundStyle.FIREWORKS -> "Fireworks"
           PlayerBackgroundStyle.CLASSIC_CAR -> "Car drift"
           PlayerBackgroundStyle.GTA_VI -> "GTA VI"
+          PlayerBackgroundStyle.VINYL_TURNTABLE -> "Vinyl Turntable"
           PlayerBackgroundStyle.LIQUID_GLASS ->
             stringResource(R.string.player_background_liquid_glass)
         }
@@ -568,6 +571,7 @@ fun AppearanceSettings(
           PlayerBackgroundStyle.FIREWORKS -> "Fireworks"
           PlayerBackgroundStyle.CLASSIC_CAR -> "Car drift"
           PlayerBackgroundStyle.GTA_VI -> "GTA VI"
+          PlayerBackgroundStyle.VINYL_TURNTABLE -> "Vinyl Turntable"
           else -> it.name.lowercase().replace('_', ' ').replaceFirstChar { c -> c.uppercase() }
         }
       }
@@ -1099,6 +1103,7 @@ fun AppearanceSettings(
                     PlayerBackgroundStyle.FIREWORKS -> "Fireworks"
                     PlayerBackgroundStyle.CLASSIC_CAR -> "Car drift"
                     PlayerBackgroundStyle.GTA_VI -> "GTA VI"
+                    PlayerBackgroundStyle.VINYL_TURNTABLE -> "Vinyl Turntable"
                     PlayerBackgroundStyle.LIQUID_GLASS ->
                       stringResource(R.string.player_background_liquid_glass)
                     else -> stringResource(R.string.follow_theme)
@@ -1206,6 +1211,7 @@ fun AppearanceSettings(
                   PlayerBackgroundStyle.FIREWORKS -> "Fireworks"
                   PlayerBackgroundStyle.CLASSIC_CAR -> "Car drift"
                   PlayerBackgroundStyle.GTA_VI -> "GTA VI"
+                  PlayerBackgroundStyle.VINYL_TURNTABLE -> "Vinyl Turntable"
                   PlayerBackgroundStyle.LIQUID_GLASS ->
                     stringResource(R.string.player_background_liquid_glass)
                 }

@@ -208,6 +208,7 @@ private fun getTextColor(playerBackground: PlayerBackgroundStyle): Color {
     PlayerBackgroundStyle.FIREWORKS,
     PlayerBackgroundStyle.CLASSIC_CAR,
     PlayerBackgroundStyle.GTA_VI,
+    PlayerBackgroundStyle.VINYL_TURNTABLE,
     PlayerBackgroundStyle.LIQUID_GLASS -> Color.White
   }
 }
@@ -467,6 +468,23 @@ fun Thumbnail(
               items = mediaItems,
               key = { item -> item.mediaId.ifEmpty { "unknown_${item.hashCode()}" } }
             ) { item ->
+              if (playerBackground == PlayerBackgroundStyle.VINYL_TURNTABLE && !hidePlayerThumbnail) {
+                VinylTurntableItem(
+                  item = item,
+                  dimensions = dimensions,
+                  cropAlbumArt = cropAlbumArt,
+                  layoutDirection = layoutDirection,
+                  onSeek = onSeekCallback,
+                  playerConnection = playerConnection,
+                  context = context,
+                  lazyGridState = thumbnailLazyGridState,
+                  isLandscape = isLandscape,
+                  isListenTogetherGuest = isListenTogetherGuest,
+                  currentMediaId = mediaMetadata?.id,
+                  currentMediaThumbnail = mediaMetadata?.thumbnailUrl,
+                  isPlayerExpanded = isPlayerExpanded,
+                )
+              } else
               ThumbnailItem(
                 item = item,
                 dimensions = dimensions,
@@ -942,7 +960,7 @@ private fun HiddenThumbnailPlaceholder(textBackgroundColor: Color, modifier: Mod
 }
 
 @Composable
-private fun ThumbnailImage(
+internal fun ThumbnailImage(
   artworkUri: String?,
   cropArtwork: Boolean,
   modifier: Modifier = Modifier
@@ -1048,6 +1066,15 @@ internal fun splitAndNormalizeArtists(raw: String): List<String> {
 /** Vinyl record: fine grooves, a glossy fixed light sheen, and the artwork as a circular label. */
 @Composable
 private fun VinylDisc(rotation: Float, image: @Composable () -> Unit) {
+  VinylDisc(rotationProvider = { rotation }, image = image)
+}
+
+/**
+ * Same record, but the turn angle is read lazily (inside a graphics layer) so a record that spins every frame
+ * does not recompose anything. Shared by the Edit Thumbnail disc and the Vinyl Turntable player style.
+ */
+@Composable
+internal fun VinylDisc(rotationProvider: () -> Float, image: @Composable () -> Unit) {
   Box(Modifier.fillMaxSize()) {
     Canvas(Modifier.fillMaxSize()) {
       val c = center
@@ -1101,7 +1128,7 @@ private fun VinylDisc(rotation: Float, image: @Composable () -> Unit) {
       drawCircle(Color.White.copy(alpha = 0.35f), radius = r * 0.058f, center = center, style = Stroke(width = 1f))
     }
     // light sheen that stays put while the record turns
-    Canvas(Modifier.fillMaxSize().graphicsLayer { rotationZ = -rotation }) {
+    Canvas(Modifier.fillMaxSize().graphicsLayer { rotationZ = -rotationProvider() }) {
       drawCircle(
         Brush.sweepGradient(
           0.00f to Color.Transparent,

@@ -355,6 +355,7 @@ fun BottomSheetPlayer(
         PlayerBackgroundStyle.FIREWORKS,
         PlayerBackgroundStyle.CLASSIC_CAR,
         PlayerBackgroundStyle.GTA_VI,
+        PlayerBackgroundStyle.VINYL_TURNTABLE,
         PlayerBackgroundStyle.LIQUID_GLASS -> true
         PlayerBackgroundStyle.DEFAULT -> useDarkTheme
       }
@@ -805,6 +806,7 @@ fun BottomSheetPlayer(
         playerBackground == PlayerBackgroundStyle.FIREWORKS ||
         playerBackground == PlayerBackgroundStyle.CLASSIC_CAR ||
         playerBackground == PlayerBackgroundStyle.GTA_VI ||
+        playerBackground == PlayerBackgroundStyle.VINYL_TURNTABLE ||
         playerBackground == PlayerBackgroundStyle.LIQUID_GLASS -> {
         when (playerButtonsStyle) {
           PlayerButtonsStyle.DEFAULT -> Pair(Color.White, Color.Black)
@@ -1078,6 +1080,7 @@ fun BottomSheetPlayer(
         playerBackground == PlayerBackgroundStyle.FIREWORKS ||
         playerBackground == PlayerBackgroundStyle.CLASSIC_CAR ||
         playerBackground == PlayerBackgroundStyle.GTA_VI ||
+        playerBackground == PlayerBackgroundStyle.VINYL_TURNTABLE ||
         playerBackground == PlayerBackgroundStyle.LIQUID_GLASS -> Color.Black
       else -> if (useBlackBackground) Color.Black else MaterialTheme.colorScheme.surfaceContainer
     }
@@ -1702,6 +1705,12 @@ fun BottomSheetPlayer(
           PlayerBackgroundStyle.GTA_VI -> {
             echo.music.iad1tya.ui.component.GtaViNightBackground(
               modifier = Modifier.fillMaxSize().graphicsLayer { alpha = backgroundAlphaProvider() },
+            )
+          }
+          PlayerBackgroundStyle.VINYL_TURNTABLE -> {
+            echo.music.iad1tya.ui.component.VinylSmokeBackground(
+              modifier = Modifier.fillMaxSize().graphicsLayer { alpha = backgroundAlphaProvider() },
+              running = !state.isCollapsed,
             )
           }
           PlayerBackgroundStyle.DEFAULT -> {}

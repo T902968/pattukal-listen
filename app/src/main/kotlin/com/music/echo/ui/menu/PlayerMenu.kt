@@ -388,6 +388,7 @@ fun PlayerMenu(
           echo.music.iad1tya.constants.PlayerBackgroundStyle.FIREWORKS -> "Fireworks"
           echo.music.iad1tya.constants.PlayerBackgroundStyle.CLASSIC_CAR -> "Car drift"
           echo.music.iad1tya.constants.PlayerBackgroundStyle.GTA_VI -> "GTA VI"
+          echo.music.iad1tya.constants.PlayerBackgroundStyle.VINYL_TURNTABLE -> "Vinyl Turntable"
         }
       }
     )

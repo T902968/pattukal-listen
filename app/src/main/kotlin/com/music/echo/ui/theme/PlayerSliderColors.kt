@@ -38,6 +38,7 @@ object PlayerSliderColors {
         PlayerBackgroundStyle.FIREWORKS,
         PlayerBackgroundStyle.CLASSIC_CAR,
         PlayerBackgroundStyle.GTA_VI,
+        PlayerBackgroundStyle.VINYL_TURNTABLE,
         PlayerBackgroundStyle.LIQUID_GLASS -> {
           Color.White.copy(alpha = 0.4f)
         }
