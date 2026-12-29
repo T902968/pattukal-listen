@@ -481,6 +481,8 @@ enum class PlayerBackgroundStyle {
   FIREWORKS,
   CLASSIC_CAR,
   GTA_VI,
+  /** Big spinning vinyl record + tonearm over animated liquid smoke; the record is a jog wheel for seeking. */
+  VINYL_TURNTABLE,
 }
 
 /** Styles shown in the player-background pickers (older styles stay readable but are hidden). */
@@ -498,6 +500,7 @@ val SelectablePlayerBackgroundStyles: List<PlayerBackgroundStyle> =
     PlayerBackgroundStyle.LIQUID_SOUND,
     PlayerBackgroundStyle.BEAT_CITY,
     PlayerBackgroundStyle.GTA_VI,
+    PlayerBackgroundStyle.VINYL_TURNTABLE,
   )
 
 val TopSize = stringPreferencesKey("topSize")

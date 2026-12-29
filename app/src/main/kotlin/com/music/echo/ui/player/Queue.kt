@@ -1426,6 +1426,7 @@ private fun PlayerQueueButton(
             PlayerBackgroundStyle.FIREWORKS,
             PlayerBackgroundStyle.CLASSIC_CAR,
             PlayerBackgroundStyle.GTA_VI,
+            PlayerBackgroundStyle.VINYL_TURNTABLE,
             PlayerBackgroundStyle.LIQUID_GLASS -> Color.White
             PlayerBackgroundStyle.DEFAULT -> MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f)
           }
