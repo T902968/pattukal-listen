@@ -114,8 +114,8 @@ internal object VinylMath {
   // at the top right, like a real turntable seen from above.
   const val CX = 0.43f
   const val CY = 0.57f
-  const val RECORD_R = 0.395f
-  const val PLATTER_R = 0.428f
+  const val RECORD_R = 0.415f
+  const val PLATTER_R = 0.446f
   const val PIVOT_X = 0.915f
   const val PIVOT_Y = 0.19f
   const val ARM_LEN = 0.52f
@@ -295,7 +295,7 @@ internal fun VinylTurntableItem(
 }
 
 @Composable
-private fun VinylDeck(
+internal fun VinylDeck(
   side: Dp,
   artworkUrl: String?,
   cropArtwork: Boolean,
@@ -305,6 +305,8 @@ private fun VinylDeck(
   seekEnabled: Boolean,
   playerConnection: PlayerConnection,
   modifier: Modifier = Modifier,
+  showArm: Boolean = true,
+  showPlatter: Boolean = true,
 ) {
   // Everything that changes every frame lives in these state holders and is only read from graphics layers and
   // draw lambdas, so the deck itself does not recompose while it spins or the arm moves.
@@ -433,7 +435,7 @@ private fun VinylDeck(
         .graphicsLayer { rotationZ = angle.floatValue },
       contentAlignment = Alignment.Center,
     ) {
-      Canvas(Modifier.fillMaxSize()) { drawPlatter() }
+      if (showPlatter) Canvas(Modifier.fillMaxSize()) { drawPlatter() }
       Box(Modifier.size(recordSize).clip(androidx.compose.foundation.shape.CircleShape)) {
         VinylDisc(
           rotationProvider = { angle.floatValue },
@@ -454,7 +456,7 @@ private fun VinylDeck(
     Canvas(Modifier.fillMaxSize()) { drawRecordLight() }
 
     // tonearm: rest cradle, shadow on the record, counterweight, tube, headshell and needle
-    Canvas(Modifier.fillMaxSize()) {
+    if (showArm) Canvas(Modifier.fillMaxSize()) {
       drawTonearm(
         armDeg = VinylMath.armAngleDeg(armDown.value, shownProgress.value),
         down = armDown.value,

@@ -251,6 +251,12 @@ fun AppearanceSettings(
     rememberPreference(RotatingThumbnailKey, defaultValue = false)
   val (discThumbnail, onDiscThumbnailChange) =
     rememberPreference(echo.music.iad1tya.constants.DiscThumbnailKey, defaultValue = false)
+  val (vinylThumbSize, onVinylThumbSizeChange) =
+    rememberPreference(echo.music.iad1tya.constants.VinylThumbSizeKey, defaultValue = 2)
+  val (vinylThumbArm, onVinylThumbArmChange) =
+    rememberPreference(echo.music.iad1tya.constants.VinylThumbArmKey, defaultValue = true)
+  val (vinylThumbPlatter, onVinylThumbPlatterChange) =
+    rememberPreference(echo.music.iad1tya.constants.VinylThumbPlatterKey, defaultValue = true)
   val (gridItemSize, onGridItemSizeChange) =
     rememberEnumPreference(GridItemsSizeKey, defaultValue = GridItemSize.SMALL)
 
@@ -1412,6 +1418,32 @@ fun AppearanceSettings(
             },
             onClick = { onDiscThumbnailChange(!discThumbnail) }
           ),
+          if (discThumbnail)
+            Material3SettingsItem(
+              icon = painterResource(R.drawable.image),
+              title = { Text("Vinyl disc size") },
+              description = { Text(listOf("Small", "Medium", "Large")[vinylThumbSize.coerceIn(0, 2)]) },
+              onClick = { onVinylThumbSizeChange((vinylThumbSize + 1) % 3) }
+            )
+          else null,
+          if (discThumbnail)
+            Material3SettingsItem(
+              icon = painterResource(R.drawable.image),
+              title = { Text("Show tonearm") },
+              description = { Text("Tonearm and needle that follow the song position") },
+              trailingContent = { Switch(checked = vinylThumbArm, onCheckedChange = onVinylThumbArmChange) },
+              onClick = { onVinylThumbArmChange(!vinylThumbArm) }
+            )
+          else null,
+          if (discThumbnail)
+            Material3SettingsItem(
+              icon = painterResource(R.drawable.image),
+              title = { Text("Show turntable platter") },
+              description = { Text("Metal platter ring around the record") },
+              trailingContent = { Switch(checked = vinylThumbPlatter, onCheckedChange = onVinylThumbPlatterChange) },
+              onClick = { onVinylThumbPlatterChange(!vinylThumbPlatter) }
+            )
+          else null,
           // Show comment button hidden
           Material3SettingsItem(
             isHighlighted = (highlightKey == stringResource(R.string.show_comment_button)),

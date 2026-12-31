@@ -31,12 +31,18 @@ import kotlin.math.sin
  * reduce motion.
  */
 @Composable
-fun VinylSmokeBackground(modifier: Modifier = Modifier.fillMaxSize(), running: Boolean = true) {
+fun VinylSmokeBackground(
+  modifier: Modifier = Modifier.fillMaxSize(),
+  running: Boolean = true,
+  /** Optional artwork colours. When given, the smoke leans toward them; the base blue stays as the anchor. */
+  tint: List<Color>? = null,
+) {
   val time = rememberSmokeSeconds(running)
+  val tints = tint?.takeIf { it.size >= 3 }
   if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-    SmokeShaderLayer(modifier, time)
+    SmokeShaderLayer(modifier, time, tints)
   } else {
-    SmokeGlowLayer(modifier, time)
+    SmokeGlowLayer(modifier, time, tints)
   }
 }
 
@@ -66,6 +72,10 @@ private const val SMOKE_SHADER =
   """
 uniform float2 resolution;
 uniform float time;
+uniform float3 tintA;
+uniform float3 tintB;
+uniform float3 tintC;
+uniform float tintAmt;
 
 float hash(float2 p) { return fract(sin(dot(p, float2(127.1, 311.7))) * 43758.5453); }
 float noise(float2 p) {
@@ -97,10 +107,10 @@ half4 main(float2 fc) {
                     fbm(p + 2.4 * q + float2(8.3, 2.8) - t * 0.35));
   float f = fbm(p + 2.6 * r);
 
-  float3 blue = float3(0.03, 0.20, 0.85);
-  float3 cyan = float3(0.00, 0.80, 1.00);
-  float3 purple = float3(0.45, 0.10, 0.85);
-  float3 magenta = float3(0.95, 0.15, 0.65);
+  float3 blue = mix(float3(0.03, 0.20, 0.85), tintA, tintAmt);
+  float3 cyan = mix(float3(0.00, 0.80, 1.00), tintB, tintAmt);
+  float3 purple = mix(float3(0.45, 0.10, 0.85), tintC, tintAmt);
+  float3 magenta = mix(float3(0.95, 0.15, 0.65), tintB, tintAmt * 0.7);
 
   float3 col = float3(0.0, 0.0, 0.0);
   col = mix(col, blue, smoothstep(0.30, 0.62, f) * 0.80);
@@ -125,17 +135,25 @@ half4 main(float2 fc) {
 
 @RequiresApi(Build.VERSION_CODES.TIRAMISU)
 @Composable
-private fun SmokeShaderLayer(modifier: Modifier, time: State<Float>) {
+private fun SmokeShaderLayer(modifier: Modifier, time: State<Float>, tints: List<Color>?) {
   // A GPU that rejects the shader falls back to the glow version instead of crashing.
   val shader = remember { runCatching { RuntimeShader(SMOKE_SHADER) }.getOrNull() }
   if (shader == null) {
-    SmokeGlowLayer(modifier, time)
+    SmokeGlowLayer(modifier, time, tints)
     return
   }
   val brush = remember(shader) { ShaderBrush(shader) }
   Canvas(modifier) {
     shader.setFloatUniform("resolution", size.width, size.height)
     shader.setFloatUniform("time", time.value)
+    val ta = tints?.get(0) ?: Color.Black
+    val tb = tints?.get(1) ?: Color.Black
+    val tc = tints?.get(2) ?: Color.Black
+    shader.setFloatUniform("tintA", ta.red, ta.green, ta.blue)
+    shader.setFloatUniform("tintB", tb.red, tb.green, tb.blue)
+    shader.setFloatUniform("tintC", tc.red, tc.green, tc.blue)
+    // Subtle: artwork colour shifts the smoke, it never replaces the scene.
+    shader.setFloatUniform("tintAmt", if (tints != null) 0.55f else 0f)
     drawRect(brush)
   }
 }
@@ -160,14 +178,15 @@ private val SMOKE_BLOBS =
   )
 
 @Composable
-private fun SmokeGlowLayer(modifier: Modifier, time: State<Float>) {
+private fun SmokeGlowLayer(modifier: Modifier, time: State<Float>, tints: List<Color>?) {
   Canvas(modifier) {
     drawRect(Color.Black)
     val t = time.value
     val w = size.width
     val h = size.height
     val scale = max(w, h)
-    for (b in SMOKE_BLOBS) {
+    for ((i, b0) in SMOKE_BLOBS.withIndex()) {
+      val b = if (tints != null) b0.copy(color = androidx.compose.ui.graphics.lerp(b0.color, tints[i % 3], 0.55f)) else b0
       val a = t * b.speed * 6.2831855f + b.phase
       val center = Offset(w * (b.cx + 0.16f * sin(a)), h * (b.cy + 0.12f * cos(a * 0.8f + b.phase)))
       val radius = scale * b.radius

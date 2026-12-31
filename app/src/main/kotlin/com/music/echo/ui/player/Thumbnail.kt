@@ -20,6 +20,7 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -738,10 +739,10 @@ private fun ThumbnailItem(
           .onGloballyPositioned { c ->
             if (isCurrentItem) echo.music.iad1tya.ui.buddy.BuddyStageAnchor.rect = c.boundsInRoot()
           }
-          .graphicsLayer { rotationZ = rotation }
+          .graphicsLayer { rotationZ = if (discThumbnail) 0f else rotation }
           .clip(
             if (discThumbnail) {
-              androidx.compose.foundation.shape.CircleShape
+              androidx.compose.ui.graphics.RectangleShape
             } else if (rotatingThumbnail) {
               MaterialShapes.Clover8Leaf.toShape()
             } else {
@@ -772,7 +773,29 @@ private fun ThumbnailItem(
           )
         }
         if (discThumbnail) {
-          VinylDisc(rotation = rotation, image = artImage)
+          val vinylSize by rememberPreference(echo.music.iad1tya.constants.VinylThumbSizeKey, defaultValue = 2)
+          val vinylArm by rememberPreference(echo.music.iad1tya.constants.VinylThumbArmKey, defaultValue = true)
+          val vinylPlatter by rememberPreference(echo.music.iad1tya.constants.VinylThumbPlatterKey, defaultValue = true)
+          val scale = when (vinylSize) { 0 -> 0.9f; 1 -> 1.0f; else -> 1.1f }
+          Box(Modifier.fillMaxSize().wrapContentSize(unbounded = true)) {
+            VinylDeck(
+              side = dimensions.thumbnailSize * scale,
+              artworkUrl = artworkUriToUse,
+              cropArtwork =
+                cropAlbumArt ||
+                  (
+                    item.mediaId == currentMediaId &&
+                      currentMediaThumbnail?.contains("ytimg.com", ignoreCase = true) == true
+                  ),
+              isCurrent = isCurrentItem,
+              isPlaying = isPlaying,
+              active = true,
+              seekEnabled = false,
+              playerConnection = playerConnection,
+              showArm = vinylArm,
+              showPlatter = vinylPlatter,
+            )
+          }
         } else {
           artImage()
         }
