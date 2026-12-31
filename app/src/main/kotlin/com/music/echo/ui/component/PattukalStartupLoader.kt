@@ -12,6 +12,7 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -74,6 +75,9 @@ object PattukalStartup {
   /** True once the startup screen is completely gone; other overlays (like the seasonal greeting) wait for it. */
   val done = MutableStateFlow(false)
 
+  /** Set when the user taps the intro; the startup screen then leaves as soon as it can. */
+  val skip = MutableStateFlow(false)
+
   /** True while the Christmas intro is the startup screen (it is opaque black, so the blur behind it is skipped). */
   @Volatile var cinematic: Boolean = false
 }
@@ -88,9 +92,10 @@ internal fun isChristmasIntroSeason(now: ZonedDateTime = ZonedDateTime.now(ZoneI
 @Composable
 internal fun rememberCinematicIntro(): Boolean {
   val reduceMotion = rememberReduceMotion()
-  val active = remember(reduceMotion) { !reduceMotion && isChristmasIntroSeason() }
-  PattukalStartup.cinematic = active
-  return active
+  // The seasonal cinematic intro was replaced by the short brand intro (see PattukalBrandIntro). The brand intro
+  // is opaque black, so the blur behind it is skipped just like before; the cinematic path itself stays unused.
+  PattukalStartup.cinematic = true
+  return false
 }
 
 private const val WORD = "PATTUKAL"
@@ -100,8 +105,8 @@ private const val CSS_FONT_PX = 51.2f
 private const val LETTER_CYCLE_MS = 4000f
 
 // Startup timing.
-private const val MIN_VISIBLE_MS = 1800L // always show the word long enough to be seen
-private const val SETTLE_MS = 350L // let the first frames of the app land before revealing
+private const val MIN_VISIBLE_MS = 2300L // always show the word long enough to be seen
+private const val SETTLE_MS = 250L // let the first frames of the app land before revealing
 private const val MAX_WAIT_MS = 5000L // never hold the user hostage if something never loads
 private const val FADE_OUT_MS = 450
 
@@ -144,11 +149,18 @@ fun rememberPattukalStartup(playerReady: Boolean): PattukalStartupState {
     }
     PattukalStartup.done.value = false
     PattukalStartup.introHold.value = false
+    PattukalStartup.skip.value = false
     val start = SystemClock.elapsedRealtime()
     // Real initialisation: the player is bound and the home screen has its first content (or gave up trying).
+    // A tap on the intro ends the wait immediately.
     withTimeoutOrNull(MAX_WAIT_MS) {
-      snapshotFlow { playerReadyState.value }.first { it }
-      PattukalStartup.homeReady.first { it }
+      kotlinx.coroutines.flow
+        .combine(
+          snapshotFlow { playerReadyState.value },
+          PattukalStartup.homeReady,
+          PattukalStartup.skip,
+        ) { player, home, skipped -> (player && home) || skipped }
+        .first { it }
     }
     if (cinematic) {
       // The opening is a fixed piece of animation, not a delay: the closing sequence begins as soon as the
@@ -157,8 +169,10 @@ fun rememberPattukalStartup(playerReady: Boolean): PattukalStartupState {
       progress.animateTo(0f, tween(CINEMATIC_EXIT_MS, easing = LinearEasing))
     } else {
       val spent = SystemClock.elapsedRealtime() - start
-      if (spent < MIN_VISIBLE_MS) delay(MIN_VISIBLE_MS - spent)
-      delay(SETTLE_MS)
+      if (spent < MIN_VISIBLE_MS) {
+        withTimeoutOrNull(MIN_VISIBLE_MS - spent) { PattukalStartup.skip.first { it } }
+      }
+      if (!PattukalStartup.skip.value) delay(SETTLE_MS)
       progress.animateTo(0f, tween(FADE_OUT_MS, easing = FastOutSlowInEasing))
     }
     finished = true
@@ -199,12 +213,12 @@ fun PattukalStartupOverlay(progress: () -> Float, modifier: Modifier = Modifier)
       modifier
         .fillMaxSize()
         .graphicsLayer { alpha = progress() }
-        // Swallow touches so nothing underneath can be tapped while loading.
-        .pointerInput(Unit) {}
-        .background(Color(0x8C090812)),
+        // Tap anywhere to skip; this also stops touches reaching the app underneath while the intro is up.
+        .pointerInput(Unit) { detectTapGestures { PattukalStartup.skip.value = true } }
+        .background(Color.Black),
     contentAlignment = Alignment.Center,
   ) {
-    PattukalStartupLoader()
+    PattukalBrandIntro()
   }
 }
 
