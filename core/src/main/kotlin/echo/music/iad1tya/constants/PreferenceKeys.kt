@@ -934,6 +934,10 @@ val BuddyLastSeenKey = androidx.datastore.preferences.core.longPreferencesKey("b
 /** AMOLED Lava Black theme, vinyl disc thumbnail and floating Buddy / optional LLM settings. */
 val LavaThemeKey = androidx.datastore.preferences.core.booleanPreferencesKey("lava_theme_enabled")
 val DiscThumbnailKey = androidx.datastore.preferences.core.booleanPreferencesKey("disc_thumbnail")
+/** Vinyl disc thumbnail: size (0 small, 1 medium, 2 large), tonearm and platter visibility. */
+val VinylThumbSizeKey = androidx.datastore.preferences.core.intPreferencesKey("vinyl_thumb_size")
+val VinylThumbArmKey = androidx.datastore.preferences.core.booleanPreferencesKey("vinyl_thumb_arm")
+val VinylThumbPlatterKey = androidx.datastore.preferences.core.booleanPreferencesKey("vinyl_thumb_platter")
 val BuddyFloatingKey = androidx.datastore.preferences.core.booleanPreferencesKey("buddy_floating")
 val BuddyPinnedKey = androidx.datastore.preferences.core.booleanPreferencesKey("buddy_pinned")
 val BuddyPosXKey = androidx.datastore.preferences.core.floatPreferencesKey("buddy_pos_x")

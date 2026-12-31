@@ -1708,9 +1708,11 @@ fun BottomSheetPlayer(
             )
           }
           PlayerBackgroundStyle.VINYL_TURNTABLE -> {
+            val smokePalette = echo.music.iad1tya.ui.immersive.rememberAlbumPalette(mediaMetadata?.thumbnailUrl)
             echo.music.iad1tya.ui.component.VinylSmokeBackground(
               modifier = Modifier.fillMaxSize().graphicsLayer { alpha = backgroundAlphaProvider() },
               running = !state.isCollapsed,
+              tint = listOf(smokePalette.a, smokePalette.b, smokePalette.c),
             )
           }
           PlayerBackgroundStyle.DEFAULT -> {}
