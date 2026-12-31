@@ -217,7 +217,34 @@ constructor(
           ),
         )
 
-        val tracks = fetchAllTracks(source)
+        // One playlist that cannot be read (removed, private, rate limited) must not fail the whole import:
+        // it is counted as failed in the summary and the next playlist carries on.
+        val tracks =
+          try {
+            fetchAllTracks(source)
+          } catch (error: CancellationException) {
+            throw error
+          } catch (error: Throwable) {
+            reportException(error)
+            summaries +=
+              SpotifyImportSourceSummaryUi(
+                title = source.title,
+                totalTracks = source.trackCount ?: 0,
+                importedTracks = 0,
+                failedTracks = source.trackCount ?: 0,
+              )
+            onProgress(
+              SpotifyImportProgressUi(
+                sourceTitle = source.title,
+                completedSources = sourceIndex + 1,
+                totalSources = sources.size,
+                matchedTracks = 0,
+                totalTracks = 0,
+                percent = progressPercent(sourceIndex + 1, sources.size, 0, 0),
+              ),
+            )
+            return@forEachIndexed
+          }
         if (tracks.isEmpty()) {
           mirrorPlaylist(source, emptyList())
           summaries +=
@@ -547,17 +574,22 @@ constructor(
     track: SpotifyTrack,
     index: Int,
   ): MatchedTrack? {
-    val searchResult =
-      YouTube.search(
+    // A single failed search is usually a hiccup (network, rate limit): try once more before giving up on the track.
+    var attempt = 0
+    var found: Result<com.music.innertube.pages.SearchResult>
+    do {
+      found =
+        YouTube.search(
           query = SpotifyMapper.buildSearchQuery(track),
           filter = YouTube.SearchFilter.FILTER_SONG,
         )
-        .getOrElse { error ->
-          if (error is CancellationException) {
-            throw error
-          }
-          return null
-        }
+      val err = found.exceptionOrNull()
+      if (err is CancellationException) throw err
+      if (found.isSuccess) break
+      attempt++
+      kotlinx.coroutines.delay(600L)
+    } while (attempt < 2)
+    val searchResult = found.getOrElse { return null }
     val candidates = searchResult.items.filterIsInstance<SongItem>().distinctBy { it.id }
 
     val best =

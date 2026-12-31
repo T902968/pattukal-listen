@@ -10,6 +10,9 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.graphicsLayer
+import kotlinx.coroutines.launch
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
@@ -30,25 +33,32 @@ fun HeartBurstIcon(
   unlikedColor: Color = LocalContentColor.current
 ) {
   val burstAnim = remember { Animatable(0f) }
+  // Springy pop on like, small dip-and-settle on unlike. Runs beside the burst and never blocks the favourite action.
+  val pop = remember { Animatable(1f) }
   var wasLiked by remember { mutableStateOf(isLiked) }
 
   LaunchedEffect(isLiked) {
     if (isLiked && !wasLiked) {
-      burstAnim.snapTo(0f)
-      burstAnim.animateTo(
-        targetValue = 1f,
-        animationSpec = tween(durationMillis = 700, easing = LinearOutSlowInEasing)
-      )
+      wasLiked = true
+      kotlinx.coroutines.coroutineScope {
+        launch {
+          pop.snapTo(0.55f)
+          pop.animateTo(1f, spring(dampingRatio = 0.32f, stiffness = 360f))
+        }
+        burstAnim.snapTo(0f)
+        burstAnim.animateTo(
+          targetValue = 1f,
+          animationSpec = tween(durationMillis = 700, easing = LinearOutSlowInEasing)
+        )
+      }
+    } else if (!isLiked && wasLiked) {
+      wasLiked = false
+      pop.animateTo(0.78f, tween(90))
+      pop.animateTo(1f, spring(dampingRatio = 0.5f, stiffness = 500f))
     }
     wasLiked = isLiked
   }
 
-  val actualScale =
-    if (burstAnim.isRunning) {
-      if (burstAnim.value < 0.3f) 1f + burstAnim.value else 1.3f - (burstAnim.value - 0.3f) * 0.4f
-    } else {
-      1f
-    }
 
   Box(contentAlignment = Alignment.Center, modifier = modifier) {
     // Draw the bursting particles
@@ -63,6 +73,12 @@ fun HeartBurstIcon(
         val center = Offset(size.width / 2, size.height / 2)
         val maxRadius = size.width / 2.2f
 
+        // soft glow behind the heart
+        drawCircle(
+          brush = Brush.radialGradient(listOf(likedColor.copy(alpha = 0.38f * alpha), Color.Transparent), center = center, radius = maxRadius * 0.95f),
+          radius = maxRadius * 0.95f,
+          center = center,
+        )
         // liquid ripple rings spreading from the heart
         drawCircle(
           color = likedColor.copy(alpha = 0.55f * alpha),
@@ -115,7 +131,7 @@ fun HeartBurstIcon(
         painterResource(id = if (isLiked) R.drawable.favorite else R.drawable.favorite_border),
       contentDescription = null,
       tint = if (isLiked) likedColor else unlikedColor,
-      modifier = Modifier.size(iconSize * actualScale)
+      modifier = Modifier.size(iconSize).graphicsLayer { scaleX = pop.value; scaleY = pop.value }
     )
   }
 }
