@@ -2233,15 +2233,11 @@ fun BottomSheetPlayer(
                     .background(textButtonColor.copy(alpha = 0.2f))
                     .clickable(onClick = playerConnection::toggleLike),
               ) {
-                Icon(
-                  painter =
-                    painterResource(
-                      if (currentSong?.song?.liked == true) R.drawable.favorite
-                      else R.drawable.favorite_border
-                    ),
-                  contentDescription = null,
-                  tint = textButtonColor,
-                  modifier = Modifier.align(Alignment.Center).size(24.dp),
+                echo.music.iad1tya.ui.component.HeartBurstIcon(
+                  isLiked = currentSong?.song?.liked == true,
+                  iconSize = 24.dp,
+                  unlikedColor = textButtonColor,
+                  modifier = Modifier.align(Alignment.Center),
                 )
               }
             }
@@ -2604,7 +2600,7 @@ fun BottomSheetPlayer(
               ) {
                 Text(text = "-10", fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1)
               }
-              Spacer(modifier = Modifier.width(6.dp))
+              Spacer(modifier = Modifier.width(16.dp))
               GlassIconButton(
                 onClick = playerConnection::seekToPrevious,
                 enabled = canSkipPrevious && !isListenTogetherGuest,
@@ -2779,7 +2775,7 @@ fun BottomSheetPlayer(
                   modifier = Modifier.size(32.dp)
                 )
               }
-              Spacer(modifier = Modifier.width(6.dp))
+              Spacer(modifier = Modifier.width(16.dp))
               GlassIconButton(
                 onClick = { playerConnection.player.seekBy(10000L) },
                 enabled = !isListenTogetherGuest,

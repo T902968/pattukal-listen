@@ -3,6 +3,13 @@ package echo.music.iad1tya.ui.screens.explore
 import android.app.ActivityManager
 import android.view.TextureView
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.calculatePan
+import androidx.compose.foundation.gestures.calculateZoom
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.positionChanged
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -276,20 +283,75 @@ private fun ShortsPlayerContent(
             modifier = Modifier.fillMaxSize().alpha(0.35f),
           )
           if (isCurrent) {
-            Box(
-              Modifier.fillMaxWidth().aspectRatio(videoAspect.coerceIn(0.4f, 2.5f)).align(Alignment.Center),
-            ) {
-              AsyncImage(
-                model = item.thumbnail,
-                contentDescription = null,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxSize(),
-              )
-              AndroidView(
-                modifier = Modifier.fillMaxSize().alpha(if (frameShown) 1f else 0f),
-                factory = { ctx -> TextureView(ctx).also { player.setVideoTextureView(it) } },
-                onRelease = { view -> runCatching { player.clearVideoTextureView(view) } },
-              )
+            // Fit to screen by default: the whole video is visible at its own aspect ratio, never cropped or
+            // force-zoomed. Pinch to zoom, drag to pan while zoomed, and tap "Fit" to go back.
+            var zoom by remember(item.id) { androidx.compose.runtime.mutableFloatStateOf(1f) }
+            var pan by remember(item.id) { mutableStateOf(androidx.compose.ui.geometry.Offset.Zero) }
+            androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
+              val a = videoAspect.coerceIn(0.2f, 4f)
+              val boxAspect = maxWidth / maxHeight
+              val fitW = if (a > boxAspect) maxWidth else maxHeight * a
+              val fitH = if (a > boxAspect) maxWidth / a else maxHeight
+              Box(
+                Modifier.size(fitW, fitH)
+                  .align(Alignment.Center)
+                  .graphicsLayer {
+                    scaleX = zoom
+                    scaleY = zoom
+                    translationX = pan.x
+                    translationY = pan.y
+                  }
+                  .pointerInput(item.id) {
+                    awaitEachGesture {
+                      awaitFirstDown(requireUnconsumed = false)
+                      do {
+                        val event = awaitPointerEvent()
+                        val multi = event.changes.count { it.pressed } >= 2
+                        // One finger at normal size is left alone so the pager can still swipe to the next video.
+                        if (multi || zoom > 1.01f) {
+                          zoom = (zoom * event.calculateZoom()).coerceIn(1f, 5f)
+                          if (zoom <= 1.01f) {
+                            zoom = 1f
+                            pan = androidx.compose.ui.geometry.Offset.Zero
+                          } else {
+                            val limitX = size.width * (zoom - 1f) / 2f
+                            val limitY = size.height * (zoom - 1f) / 2f
+                            val p = pan + event.calculatePan()
+                            pan = androidx.compose.ui.geometry.Offset(p.x.coerceIn(-limitX, limitX), p.y.coerceIn(-limitY, limitY))
+                          }
+                          event.changes.forEach { if (it.positionChanged()) it.consume() }
+                        }
+                      } while (event.changes.any { it.pressed })
+                    }
+                  },
+              ) {
+                AsyncImage(
+                  model = item.thumbnail,
+                  contentDescription = null,
+                  contentScale = ContentScale.Fit,
+                  modifier = Modifier.fillMaxSize(),
+                )
+                AndroidView(
+                  modifier = Modifier.fillMaxSize().alpha(if (frameShown) 1f else 0f),
+                  factory = { ctx -> TextureView(ctx).also { player.setVideoTextureView(it) } },
+                  onRelease = { view -> runCatching { player.clearVideoTextureView(view) } },
+                )
+              }
+              if (zoom > 1.01f) {
+                Text(
+                  "Fit",
+                  color = Color.White,
+                  fontWeight = FontWeight.SemiBold,
+                  modifier =
+                    Modifier.align(Alignment.TopEnd).padding(top = 72.dp, end = 16.dp)
+                      .clip(RoundedCornerShape(18.dp)).background(Color.Black.copy(alpha = 0.55f))
+                      .clickable {
+                        zoom = 1f
+                        pan = androidx.compose.ui.geometry.Offset.Zero
+                      }
+                      .padding(horizontal = 16.dp, vertical = 8.dp),
+                )
+              }
             }
             if (!frameShown) {
               CircularProgressIndicator(color = Color.White, modifier = Modifier.align(Alignment.Center))

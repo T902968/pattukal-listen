@@ -1935,6 +1935,16 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
     }
   }
 
+  /**
+   * Stores the Play Next suggestions. YouTube's radio pages repeat the same video several times and also return songs
+   * that are already in the queue, which showed up as the same songs again and again while scrolling. Songs are
+   * compared by their video id (never by title: different songs can share a title) and keep YouTube's order.
+   */
+  private fun publishAutomix(items: List<MediaItem>) {
+    val queued = (0 until player.mediaItemCount).map { player.getMediaItemAt(it).mediaId }.toHashSet()
+    automixItems.value = items.distinctBy { it.mediaId }.filter { it.mediaId !in queued }
+  }
+
   fun getAutomixAlbum(albumId: String) {
     scope.launch(SilentHandler) {
       YouTube.album(albumId).onSuccess { getAutomix(it.album.playlistId) }
@@ -1954,11 +1964,11 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
             .onSuccess { firstResult ->
               YouTube.next(WatchEndpoint(playlistId = firstResult.endpoint.playlistId))
                 .onSuccess { secondResult ->
-                  automixItems.value = secondResult.items.map { song -> song.toMediaItem() }
+                  publishAutomix(secondResult.items.map { song -> song.toMediaItem() })
                 }
                 .onFailure {
                   if (firstResult.items.isNotEmpty()) {
-                    automixItems.value = firstResult.items.map { song -> song.toMediaItem() }
+                    publishAutomix(firstResult.items.map { song -> song.toMediaItem() })
                   }
                 }
             }
@@ -1971,7 +1981,7 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
                     val filteredItems =
                       radioResult.items.filter { it.id != currentSong.id }.map { it.toMediaItem() }
                     if (filteredItems.isNotEmpty()) {
-                      automixItems.value = filteredItems
+                      publishAutomix(filteredItems)
                     }
                   }
                   .onFailure {
@@ -1985,7 +1995,7 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
                               .filter { it.id != currentSong.id }
                               .map { it.toMediaItem() }
                           if (relatedItems.isNotEmpty()) {
-                            automixItems.value = relatedItems
+                            publishAutomix(relatedItems)
                           }
                         }
                       }
