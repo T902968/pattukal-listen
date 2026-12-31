@@ -871,11 +871,12 @@ fun AudioQualitySelector(context: Context) {
       modifier = Modifier.padding(bottom = 12.dp).fillMaxWidth()
     )
 
-    val options = listOf("Opus")
+    val tiers = listOf(AudioQuality.LOW, AudioQuality.OPUS, AudioQuality.HIGH, AudioQuality.LOSSLESS)
+    val options = tiers.map { it.label }
     val selectedIndex =
       when (audioQuality) {
-        AudioQuality.OPUS -> 0
-        else -> 0
+        AudioQuality.ATMOS -> tiers.indexOf(AudioQuality.LOSSLESS)
+        else -> tiers.indexOf(audioQuality).coerceAtLeast(0)
       }
 
     androidx.compose.foundation.layout.FlowRow(
@@ -887,11 +888,7 @@ fun AudioQualitySelector(context: Context) {
         ToggleButton(
           checked = selectedIndex == index,
           onCheckedChange = {
-            val newQuality =
-              when (index) {
-                0 -> AudioQuality.OPUS
-                else -> AudioQuality.OPUS
-              }
+            val newQuality = tiers[index]
             onAudioQualityChange(newQuality)
             applyAudioQuality(context, newQuality)
           },
