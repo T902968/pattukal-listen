@@ -22,6 +22,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -141,7 +143,16 @@ fun MusicLanguageDialog(
 fun FirstLaunchMusicLanguagePrompt() {
   val (raw, setRaw) = rememberPreference(MusicLanguagesKey, defaultValue = "")
   var dismissedThisSession by remember { mutableStateOf(false) }
-  if (raw.isEmpty() && !dismissedThisSession) {
+  // Wait for the startup intro to leave, plus a short gap, so the dialog never opens on top of the intro.
+  val introDone by PattukalStartup.done.collectAsState()
+  var gapPassed by remember { mutableStateOf(false) }
+  LaunchedEffect(introDone) {
+    if (introDone) {
+      kotlinx.coroutines.delay(350)
+      gapPassed = true
+    }
+  }
+  if (raw.isEmpty() && !dismissedThisSession && gapPassed) {
     MusicLanguageDialog(
       initial = emptyList(),
       onSave = { setRaw(it.joinToString(",")) },
