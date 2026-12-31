@@ -3504,6 +3504,14 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
     runCatching { player.pause() }
     return echo.music.iad1tya.playback.vibeing.VibeingEngine(this, createDataSourceFactory()).also {
       vibeingEngine = it
+      echo.music.iad1tya.playback.vibeing.VibeingSession.closer = { closeVibeing() }
+      echo.music.iad1tya.playback.vibeing.VibeingSession.publish(it)
+      runCatching {
+        androidx.core.content.ContextCompat.startForegroundService(
+          this,
+          Intent(this, echo.music.iad1tya.playback.vibeing.VibeingKeepAliveService::class.java),
+        )
+      }
     }
   }
 
@@ -3511,6 +3519,10 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
   fun closeVibeing() {
     vibeingEngine?.release()
     vibeingEngine = null
+    echo.music.iad1tya.playback.vibeing.VibeingSession.publish(null)
+    runCatching {
+      stopService(Intent(this, echo.music.iad1tya.playback.vibeing.VibeingKeepAliveService::class.java))
+    }
   }
 
   private fun createDataSourceFactory(): DataSource.Factory {

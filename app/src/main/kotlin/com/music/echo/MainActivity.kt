@@ -1462,6 +1462,16 @@ class MainActivity : ComponentActivity() {
                       slideOffset + hideOffset
                     }
 
+                  // Vibeing Together: the dual mini-bar stays visible away from its screen and reopens the session.
+                  if (currentRoute != "vibeing") {
+                    echo.music.iad1tya.ui.player.VibeingMiniBar(
+                      onOpen = { navController.navigate("vibeing") { launchSingleTop = true } },
+                      modifier =
+                        Modifier.align(Alignment.BottomCenter)
+                          .padding(horizontal = 16.dp)
+                          .padding(bottom = bottomInset + (if (shouldShowNavigationBar) 136.dp else 16.dp)),
+                    )
+                  }
                   if (useFloatingNavBar) {
                     AppFloatingNavBar(
                       navigationItems = navigationItems,
