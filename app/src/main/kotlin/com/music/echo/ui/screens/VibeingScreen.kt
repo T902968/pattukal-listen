@@ -49,7 +49,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -90,6 +89,12 @@ import echo.music.iad1tya.playback.vibeing.EarState
 import echo.music.iad1tya.playback.vibeing.HeadsetState
 import echo.music.iad1tya.playback.vibeing.VibeingEngine
 import echo.music.iad1tya.playback.vibeing.VibeingRecommender
+import echo.music.iad1tya.playback.vibeing.VibeingSession
+import com.music.innertube.models.Artist
+import androidx.compose.ui.platform.LocalConfiguration
+import android.content.res.Configuration
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.ui.graphics.SolidColor
 import echo.music.iad1tya.ui.buddy.buddyGlass
 import echo.music.iad1tya.ui.immersive.rememberAlbumPalette
 import echo.music.iad1tya.utils.rememberPreference
@@ -131,16 +136,46 @@ fun VibeingScreen(navController: NavController) {
     }
     return
   }
+  // The session lives in the service, so leaving this screen (Back) keeps both ears playing. Only Exit ends it.
   val engine = remember { service.openVibeing() }
-  DisposableEffect(Unit) { onDispose { service.closeVibeing() } }
   val headset by engine.headset.state.collectAsState()
   LaunchedEffect(headset) { if (headset is HeadsetState.Blocked) engine.pauseAll() }
+  // If the session is ended elsewhere (notification Exit), leave the screen.
+  val activeEngine by VibeingSession.engine.collectAsState()
+  LaunchedEffect(activeEngine) { if (activeEngine == null) navController.navigateUp() }
+
+  // Opened from a playing song: that song goes to the left ear, from where it was.
+  val startMeta = remember { playerConnection?.mediaMetadata?.value }
+  val startPosition = remember { playerConnection?.player?.currentPosition ?: 0L }
+  LaunchedEffect(headset is HeadsetState.Ready) {
+    if (headset is HeadsetState.Ready && engine.left.queue.isEmpty() && engine.right.queue.isEmpty()) {
+      val meta = startMeta ?: return@LaunchedEffect
+      engine.playNow(
+        Ear.LEFT,
+        SongItem(
+          id = meta.id,
+          title = meta.title,
+          artists = meta.artists.map { Artist(name = it.name, id = it.id) },
+          thumbnail = meta.thumbnailUrl.orEmpty(),
+        ),
+      )
+      if (startPosition > 1500) engine.seekTo(Ear.LEFT, startPosition)
+    }
+  }
 
   var shown by remember { mutableStateOf(false) }
   LaunchedEffect(Unit) { shown = true }
 
+  val landscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
   Column(Modifier.fillMaxSize().background(Color.Black).statusBarsPadding().navigationBarsPadding()) {
-    VibeHeader(headset, onBack = { navController.navigateUp() })
+    VibeHeader(
+      headset,
+      onBack = { navController.navigateUp() },
+      onExit = {
+        navController.navigateUp()
+        VibeingSession.exit()
+      },
+    )
 
     val h = headset
     if (h is HeadsetState.Blocked) {
@@ -151,9 +186,16 @@ fun VibeingScreen(navController: NavController) {
         enter = fadeIn(tween(450)) + slideInVertically(tween(450)) { it / 24 },
         modifier = Modifier.weight(1f).fillMaxWidth(),
       ) {
-        Column(Modifier.fillMaxSize().padding(horizontal = 8.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-          EarPanel(engine, Ear.LEFT, LeftAccent, Modifier.weight(1f).fillMaxWidth())
-          EarPanel(engine, Ear.RIGHT, RightAccent, Modifier.weight(1f).fillMaxWidth())
+        if (landscape) {
+          Row(Modifier.fillMaxSize().padding(horizontal = 8.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            EarPanel(engine, Ear.LEFT, LeftAccent, Modifier.weight(1f).fillMaxHeight())
+            EarPanel(engine, Ear.RIGHT, RightAccent, Modifier.weight(1f).fillMaxHeight())
+          }
+        } else {
+          Column(Modifier.fillMaxSize().padding(horizontal = 8.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            EarPanel(engine, Ear.LEFT, LeftAccent, Modifier.weight(1f).fillMaxWidth())
+            EarPanel(engine, Ear.RIGHT, RightAccent, Modifier.weight(1f).fillMaxWidth())
+          }
         }
       }
     }
@@ -161,38 +203,34 @@ fun VibeingScreen(navController: NavController) {
 }
 
 @Composable
-private fun VibeHeader(headset: HeadsetState, onBack: () -> Unit) {
-  Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+private fun VibeHeader(headset: HeadsetState, onBack: () -> Unit, onExit: () -> Unit) {
+  Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
     Box(
-      Modifier.size(40.dp).buddyGlass(CircleShape, Color.White, strength = 0.7f).clickable(onClick = onBack),
+      Modifier.size(38.dp).buddyGlass(CircleShape, Color.White, strength = 0.6f).clickable(onClick = onBack),
       contentAlignment = Alignment.Center,
     ) {
       Icon(painterResource(R.drawable.arrow_back), contentDescription = "Back", tint = Color.White, modifier = Modifier.size(20.dp))
     }
     Spacer(Modifier.width(12.dp))
-    Column(Modifier.weight(1f)) {
+    val ready = headset as? HeadsetState.Ready
+    Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+      ConnectionDot(ready != null)
+      Spacer(Modifier.width(7.dp))
       Text(
-        "VIBEING TOGETHER",
-        style = TextStyle(
-          brush = Brush.horizontalGradient(listOf(LeftAccent, Color.White, RightAccent)),
-          fontWeight = FontWeight.ExtraBold,
-          fontSize = 17.sp,
-          letterSpacing = 2.sp,
-        ),
+        if (ready != null) ready.name else "Headset needed",
+        color = if (ready != null) TextMuted else Color(0xFFFFAB40),
+        fontSize = 13.sp,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
       )
-      val ready = headset as? HeadsetState.Ready
-      Row(verticalAlignment = Alignment.CenterVertically) {
-        ConnectionDot(ready != null)
-        Spacer(Modifier.width(6.dp))
-        Text(
-          if (ready != null) "${ready.name} · left and right" else "Headset needed",
-          color = if (ready != null) TextMuted else Color(0xFFFFAB40),
-          fontSize = 12.sp,
-          maxLines = 1,
-          overflow = TextOverflow.Ellipsis,
-        )
-      }
     }
+    Text(
+      "Exit",
+      color = Color.White,
+      fontWeight = FontWeight.SemiBold,
+      fontSize = 13.sp,
+      modifier = Modifier.buddyGlass(RoundedCornerShape(18.dp), Color(0xFFFF5252), strength = 0.6f).clickable(onClick = onExit).padding(horizontal = 16.dp, vertical = 8.dp),
+    )
   }
 }
 
@@ -262,21 +300,21 @@ private fun PanelBackground(preset: VibeBg, artworkUrl: String?, accent: Color, 
               model = url,
               contentDescription = null,
               contentScale = ContentScale.Crop,
-              modifier = Modifier.fillMaxSize().scale(if (cinematic) 1.5f else 1.25f).blur(if (cinematic) 64.dp else 36.dp).alpha(if (cinematic) 0.6f else 0.5f),
+              modifier = Modifier.fillMaxSize().scale(if (cinematic) 1.5f else 1.25f).blur(if (cinematic) 64.dp else 36.dp).alpha(if (cinematic) 0.38f else 0.26f),
             )
           }
         }
         // Artwork colours tint the glow so the mood follows the song.
         Box(
           Modifier.fillMaxSize().background(
-            Brush.verticalGradient(listOf(palette.a.copy(alpha = 0.28f), palette.c.copy(alpha = 0.16f), Color.Transparent))
+            Brush.verticalGradient(listOf(palette.a.copy(alpha = 0.13f), palette.c.copy(alpha = 0.07f), Color.Transparent))
           )
         )
-        Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = if (cinematic) 0.50f else 0.42f)))
+        Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = if (cinematic) 0.58f else 0.60f)))
       }
     }
     // Soft top light for the glass feel.
-    Box(Modifier.fillMaxWidth().fillMaxHeight(0.35f).background(Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.06f), Color.Transparent))))
+    Box(Modifier.fillMaxWidth().fillMaxHeight(0.35f).background(Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.04f), Color.Transparent))))
   }
 }
 
@@ -324,7 +362,7 @@ private fun EarPanel(engine: VibeingEngine, ear: Ear, accent: Color, modifier: M
         GlassSearchField(
           query = query,
           onChange = { query = it },
-          placeholder = "Search ${if (ear == Ear.LEFT) "left" else "right"} ear",
+          placeholder = if (ear == Ear.LEFT) "Search left song" else "Search right song",
           accent = accent,
           modifier = Modifier.weight(1f),
         )
@@ -362,6 +400,8 @@ private fun EarPanel(engine: VibeingEngine, ear: Ear, accent: Color, modifier: M
           },
           onAdd = { engine.enqueue(ear, it) },
         )
+      } else if (current == null) {
+        EmptyEarSuggestions(engine, ear, accent)
       } else {
         NowPlaying(engine, ear, state, accent)
       }
@@ -374,40 +414,65 @@ private fun GlassSearchField(query: String, onChange: (String) -> Unit, placehol
   val source = remember { MutableInteractionSource() }
   val focused by source.collectIsFocusedAsState()
   val strength by animateFloatAsState(if (focused) 0.9f else 0.45f, tween(250), label = "searchFocus")
-  val shape = RoundedCornerShape(22.dp)
-  TextField(
+  val shape = RoundedCornerShape(21.dp)
+  BasicTextField(
     value = query,
     onValueChange = onChange,
     singleLine = true,
     interactionSource = source,
-    placeholder = { Text(placeholder, fontSize = 13.sp) },
-    leadingIcon = { Icon(painterResource(R.drawable.search), contentDescription = null, modifier = Modifier.size(18.dp)) },
-    trailingIcon = {
-      if (query.isNotEmpty()) {
-        IconButton(onClick = { onChange("") }) { Icon(painterResource(R.drawable.close), contentDescription = "Clear", modifier = Modifier.size(18.dp)) }
-      }
-    },
+    textStyle = TextStyle(color = Color.White, fontSize = 14.sp),
+    cursorBrush = SolidColor(accent),
     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
     keyboardActions = KeyboardActions(onSearch = {}),
-    shape = shape,
-    colors =
-      TextFieldDefaults.colors(
-        focusedContainerColor = Color.Transparent,
-        unfocusedContainerColor = Color.Transparent,
-        focusedIndicatorColor = Color.Transparent,
-        unfocusedIndicatorColor = Color.Transparent,
-        focusedTextColor = Color.White,
-        unfocusedTextColor = Color.White,
-        focusedPlaceholderColor = TextMuted,
-        unfocusedPlaceholderColor = TextMuted,
-        focusedLeadingIconColor = accent,
-        unfocusedLeadingIconColor = TextMuted,
-        focusedTrailingIconColor = Color.White,
-        unfocusedTrailingIconColor = Color.White,
-        cursorColor = accent,
-      ),
-    modifier = modifier.height(46.dp).buddyGlass(shape, accent, strength = strength),
+    modifier = modifier.height(42.dp).buddyGlass(shape, accent, strength = strength),
+    decorationBox = { inner ->
+      Row(Modifier.fillMaxSize().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+        Icon(painterResource(R.drawable.search), contentDescription = null, tint = if (focused) accent else TextMuted, modifier = Modifier.size(18.dp))
+        Spacer(Modifier.width(8.dp))
+        Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
+          if (query.isEmpty()) Text(placeholder, color = TextMuted, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+          inner()
+        }
+        if (query.isNotEmpty()) {
+          Icon(
+            painterResource(R.drawable.close),
+            contentDescription = "Clear",
+            tint = Color.White,
+            modifier = Modifier.size(28.dp).clip(CircleShape).clickable { onChange("") }.padding(5.dp),
+          )
+        }
+      }
+    },
   )
+}
+
+/**
+ * An ear with no song yet shows songs to pick from straight away: songs similar to what the other ear plays, or popular
+ * songs if the other ear is empty too. Tapping one starts it in this ear only.
+ */
+@androidx.annotation.OptIn(UnstableApi::class)
+@Composable
+private fun EmptyEarSuggestions(engine: VibeingEngine, ear: Ear, accent: Color) {
+  val other = if (ear == Ear.LEFT) engine.right else engine.left
+  val seed = other.current
+  var list by remember { mutableStateOf<List<SongItem>>(emptyList()) }
+  var loading by remember { mutableStateOf(true) }
+  LaunchedEffect(seed?.id) {
+    loading = true
+    list =
+      if (seed != null) VibeingRecommender.suggest(seed, setOf(seed.id), limit = 20)
+      else withContext(Dispatchers.IO) { echo.music.iad1tya.ui.component.fetchLanguageSongs("latest hit songs").take(20) }
+    loading = false
+  }
+  Text(
+    if (seed != null) "Suggested for the ${if (ear == Ear.LEFT) "left" else "right"} ear" else "Pick a song",
+    color = accent,
+    fontWeight = FontWeight.Bold,
+    fontSize = 12.sp,
+    letterSpacing = 1.sp,
+    modifier = Modifier.padding(top = 8.dp, start = 2.dp),
+  )
+  SearchResults(list, loading, accent, onPlay = { engine.playNow(ear, it) }, onAdd = { engine.enqueue(ear, it) })
 }
 
 @Composable
