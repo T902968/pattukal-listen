@@ -37,13 +37,13 @@ private const val INTRO_WORD = "PAATTUKAL"
 /** Total length of the drawn animation; the startup screen keeps the intro up for about this long (5 s). */
 const val BRAND_INTRO_MS = 4600
 
-private class Leaf(val step: Int, val side: Float, val len: Float)
+private class IntroLeaf(val step: Int, val side: Float, val len: Float)
 
-private class Vine(
+private class IntroVine(
   val pts: List<Offset>,
   val start: Float,
   val dur: Float,
-  val leaves: List<Leaf>,
+  val leaves: List<IntroLeaf>,
   val roses: List<Pair<Int, Float>>, // step index, radius
 )
 
@@ -69,9 +69,9 @@ fun PattukalBrandIntro(modifier: Modifier = Modifier) {
   }
 }
 
-private class Scene(val layout: TextLayoutResult, val origin: Offset, val vines: List<Vine>, val s: Float)
+private class IntroScene(val layout: TextLayoutResult, val origin: Offset, val vines: List<IntroVine>, val s: Float)
 
-private fun buildScene(measurer: TextMeasurer, w: Float, h: Float): Scene {
+private fun buildScene(measurer: TextMeasurer, w: Float, h: Float): IntroScene {
   fun measure(sizeSp: Float) =
     measurer.measure(
       INTRO_WORD,
@@ -83,7 +83,7 @@ private fun buildScene(measurer: TextMeasurer, w: Float, h: Float): Scene {
   val origin = Offset((w - layout.size.width) / 2f, (h - layout.size.height) / 2f)
   val s = layout.size.height.toFloat()
   val rnd = Random(7)
-  val vines = ArrayList<Vine>()
+  val vines = ArrayList<IntroVine>()
   val count = 17
   for (k in 0 until count) {
     val idx = rnd.nextInt(INTRO_WORD.length)
@@ -107,20 +107,20 @@ private fun buildScene(measurer: TextMeasurer, w: Float, h: Float): Scene {
       y += sin(a) * len / steps
       pts += Offset(x, y)
     }
-    val leaves = ArrayList<Leaf>()
+    val leaves = ArrayList<IntroLeaf>()
     var side = if (rnd.nextBoolean()) 1f else -1f
     var i = 5 + rnd.nextInt(3)
     while (i < steps - 2) {
-      leaves += Leaf(i, side, s * (0.07f + 0.06f * rnd.nextFloat()))
+      leaves += IntroLeaf(i, side, s * (0.07f + 0.06f * rnd.nextFloat()))
       side = -side
       i += 5 + rnd.nextInt(4)
     }
     val roses = ArrayList<Pair<Int, Float>>()
     if (rnd.nextFloat() < 0.85f) roses += steps to s * (0.09f + 0.07f * rnd.nextFloat())
     if (rnd.nextFloat() < 0.35f) roses += (steps / 2 + rnd.nextInt(8)) to s * (0.06f + 0.05f * rnd.nextFloat())
-    vines += Vine(pts, 0.06f + 0.34f * rnd.nextFloat(), 0.22f + 0.12f * rnd.nextFloat(), leaves, roses)
+    vines += IntroVine(pts, 0.06f + 0.34f * rnd.nextFloat(), 0.22f + 0.12f * rnd.nextFloat(), leaves, roses)
   }
-  return Scene(layout, origin, vines, s)
+  return IntroScene(layout, origin, vines, s)
 }
 
 private fun smooth(x: Float): Float {
@@ -128,7 +128,7 @@ private fun smooth(x: Float): Float {
   return c * c * (3 - 2 * c)
 }
 
-private fun DrawScope.drawScene(sc: Scene, t: Float) {
+private fun DrawScope.drawScene(sc: IntroScene, t: Float) {
   val wither = smooth((t - 0.76f) / 0.22f)
   val textAlpha = smooth(t / 0.07f)
   drawText(sc.layout, color = Color.White, topLeft = sc.origin, alpha = textAlpha)
