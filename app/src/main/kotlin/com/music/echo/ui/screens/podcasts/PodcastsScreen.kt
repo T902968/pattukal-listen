@@ -27,6 +27,8 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.async
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
@@ -130,7 +132,9 @@ private class PodcastCatalog(private val client: HttpClient) {
                         id = item.optLong("collectionId", index.toLong()),
                         title = item.optString("collectionName", "Untitled podcast"),
                         author = item.optString("artistName", "Podcast publisher"),
-                        artwork = item.optString("artworkUrl600").takeIf(String::isNotBlank),
+                        // Cards are 140 dp; the 600 px file is ~4x more data than needed. The directory serves any size by URL.
+                        artwork = item.optString("artworkUrl600").takeIf(String::isNotBlank)
+                            ?.replace("600x600", "360x360"),
                         feedUrl = feed,
                         category = item.optString("primaryGenreName", "Podcast")
                     )
@@ -491,18 +495,28 @@ private fun PodcastCategoryRow(
     // dozen directory requests at once.
     LaunchedEffect(category.title, attempt) {
         if (cache[category.title] != null) return@LaunchedEffect
-        val loaded = mutableListOf<PodcastShow>()
-        for (term in category.queries) {
-            try {
-                loaded += catalog.search(term, limit = 20)
-            } catch (cancelled: CancellationException) {
-                // The row scrolled away mid-load: leave the cache empty so it loads again later.
-                throw cancelled
-            } catch (_: Exception) {
-                // One failed search shouldn't blank the row; the others may still succeed.
+        // Rows seen in the last 30 minutes come straight from memory, even after leaving and re-opening the tab.
+        PodcastRowCache.get(category.title)?.let { cache[category.title] = it; return@LaunchedEffect }
+        // All of a row's searches run at the same time instead of one after another.
+        val loaded =
+            kotlinx.coroutines.coroutineScope {
+                category.queries.map { term ->
+                    async {
+                        try {
+                            catalog.search(term, limit = 20)
+                        } catch (cancelled: CancellationException) {
+                            // The row scrolled away mid-load: leave the cache empty so it loads again later.
+                            throw cancelled
+                        } catch (_: Exception) {
+                            // One failed search shouldn't blank the row; the others may still succeed.
+                            emptyList()
+                        }
+                    }
+                }.awaitAll().flatten()
             }
-        }
-        cache[category.title] = loaded.distinctBy { it.feedUrl }.malayalamFirst().take(24)
+        val rowShows = loaded.distinctBy { it.feedUrl }.malayalamFirst().take(24)
+        if (rowShows.isNotEmpty()) PodcastRowCache.put(category.title, rowShows)
+        cache[category.title] = rowShows
     }
 
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -534,6 +548,15 @@ private fun PodcastCategoryRow(
             }
         }
     }
+}
+
+/** Process-wide memory of loaded rows. Empty (failed) results are never stored, so a retry always fetches again. */
+private object PodcastRowCache {
+    private const val TTL_MS = 30 * 60 * 1000L
+    private val rows = java.util.concurrent.ConcurrentHashMap<String, Pair<Long, List<PodcastShow>>>()
+    fun get(key: String): List<PodcastShow>? =
+        rows[key]?.takeIf { System.currentTimeMillis() - it.first < TTL_MS }?.second
+    fun put(key: String, shows: List<PodcastShow>) { rows[key] = System.currentTimeMillis() to shows }
 }
 
 private val PodcastCardWidth = 140.dp
