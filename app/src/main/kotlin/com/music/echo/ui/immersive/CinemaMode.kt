@@ -501,14 +501,21 @@ private fun CinemaContent(navController: NavController) {
     }
 
     // ---- fullscreen video: the same stage, edge to edge above all Cinema chrome ----
-    if (videoSession != null && videoFullscreen) {
-      CinemaVideoStage(
-        session = videoSession,
-        mediaMetadata = mediaMetadata,
-        fullscreen = true,
-        onToggleFullscreen = { videoFullscreen = false },
-        modifier = Modifier.fillMaxSize(),
-      )
+    // It grows out of the inline frame (fade + scale) instead of snapping, and shrinks back the same way.
+    androidx.compose.animation.AnimatedVisibility(
+      visible = videoSession != null && videoFullscreen,
+      enter = fadeIn(tween(280)) + androidx.compose.animation.scaleIn(tween(320), initialScale = 0.86f),
+      exit = fadeOut(tween(220)) + androidx.compose.animation.scaleOut(tween(260), targetScale = 0.9f),
+    ) {
+      if (videoSession != null) {
+        CinemaVideoStage(
+          session = videoSession,
+          mediaMetadata = mediaMetadata,
+          fullscreen = true,
+          onToggleFullscreen = { videoFullscreen = false },
+          modifier = Modifier.fillMaxSize(),
+        )
+      }
     }
   }
 }
