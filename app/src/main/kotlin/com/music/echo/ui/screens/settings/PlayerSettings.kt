@@ -95,6 +95,8 @@ fun PlayerSettings(
 
   val (crossfadeEnabled, onCrossfadeEnabledChange) =
     rememberPreference(CrossfadeEnabledKey, defaultValue = false)
+  val (vibeingEnabled, onVibeingEnabledChange) =
+    rememberPreference(echo.music.iad1tya.constants.VibeingEnabledKey, defaultValue = true)
   val (crossfadeDuration, onCrossfadeDurationChange) =
     rememberPreference(CrossfadeDurationKey, defaultValue = 5f)
   val (automixCrossfade, onAutomixCrossfadeChange) =
@@ -406,6 +408,26 @@ fun PlayerSettings(
       title = stringResource(R.string.player),
       items =
         buildList {
+          add(
+            Material3SettingsItem(
+              icon = painterResource(R.drawable.graphic_eq),
+              title = { Text("Vibeing Together") },
+              description = { Text("Show it in the player menu. Turning it off also ends an active session.") },
+              trailingContent = {
+                Switch(
+                  checked = vibeingEnabled,
+                  onCheckedChange = {
+                    onVibeingEnabledChange(it)
+                    if (!it) echo.music.iad1tya.playback.vibeing.VibeingSession.exit()
+                  }
+                )
+              },
+              onClick = {
+                onVibeingEnabledChange(!vibeingEnabled)
+                if (vibeingEnabled) echo.music.iad1tya.playback.vibeing.VibeingSession.exit()
+              }
+            )
+          )
           add(
             Material3SettingsItem(
               isHighlighted = (highlightKey == stringResource(R.string.audio_quality)),

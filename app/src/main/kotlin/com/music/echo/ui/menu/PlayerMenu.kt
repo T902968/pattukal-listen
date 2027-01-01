@@ -117,6 +117,8 @@ fun PlayerMenu(
   onClearQueue: (() -> Unit)? = null,
   onDismiss: () -> Unit,
 ) {
+  val (vibeingEnabled) =
+    echo.music.iad1tya.utils.rememberPreference(echo.music.iad1tya.constants.VibeingEnabledKey, defaultValue = true)
   mediaMetadata ?: return
   val context = LocalContext.current
   val database = LocalDatabase.current
@@ -700,8 +702,8 @@ fun PlayerMenu(
                 )
               )
             }
-            // Vibeing Together: second option, coloured so it stands out.
-            add(
+            // Vibeing Together: second option, coloured so it stands out. Can be switched off in Player settings.
+            if (vibeingEnabled) add(
               Material3MenuItemData(
                 title = { Text(text = "VIBEING TOGETHER", fontWeight = androidx.compose.ui.text.font.FontWeight.ExtraBold) },
                 description = { Text(text = "Two songs, one headset: left ear and right ear") },

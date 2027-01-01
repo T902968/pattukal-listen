@@ -935,6 +935,8 @@ val BuddyLastSeenKey = androidx.datastore.preferences.core.longPreferencesKey("b
 val LavaThemeKey = androidx.datastore.preferences.core.booleanPreferencesKey("lava_theme_enabled")
 val DiscThumbnailKey = androidx.datastore.preferences.core.booleanPreferencesKey("disc_thumbnail")
 /** Vinyl disc thumbnail: size (0 small, 1 medium, 2 large), tonearm and platter visibility. */
+/** Vibeing Together entry in the player menu; switch off in Player settings. */
+val VibeingEnabledKey = androidx.datastore.preferences.core.booleanPreferencesKey("vibeing_enabled")
 val VinylThumbSizeKey = androidx.datastore.preferences.core.intPreferencesKey("vinyl_thumb_size")
 val VinylThumbArmKey = androidx.datastore.preferences.core.booleanPreferencesKey("vinyl_thumb_arm")
 val VinylThumbPlatterKey = androidx.datastore.preferences.core.booleanPreferencesKey("vinyl_thumb_platter")
