@@ -105,7 +105,7 @@ private const val CSS_FONT_PX = 51.2f
 private const val LETTER_CYCLE_MS = 4000f
 
 // Startup timing.
-private const val MIN_VISIBLE_MS = 4500L // always show the word long enough to be seen
+private const val MIN_VISIBLE_MS = 4000L // always show the word long enough to be seen
 private const val SETTLE_MS = 100L // let the first frames of the app land before revealing
 private const val MAX_WAIT_MS = 5000L // never hold the user hostage if something never loads
 private const val FADE_OUT_MS = 450
