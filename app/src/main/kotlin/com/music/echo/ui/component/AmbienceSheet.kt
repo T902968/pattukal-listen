@@ -20,6 +20,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
@@ -84,12 +85,15 @@ fun AmbienceSheet(onDismiss: () -> Unit) {
   val auto by AmbienceEngine.auto.collectAsState()
   val autoSummary by AmbienceEngine.autoSummary.collectAsState()
 
+  val blurActive = rememberCrossWindowBlur()
   ModalBottomSheet(
     onDismissRequest = onDismiss,
+    modifier = Modifier.liquidGlassHighlights(BottomSheetDefaults.ExpandedShape),
     sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-    containerColor = Color(0xFF07160E).copy(alpha = 0.96f),
+    containerColor = glassSlab(Color(0xFF07160E), blurActive),
     contentColor = Color.White
   ) {
+    GlassWindowBlur(active = blurActive)
     Column(
       modifier =
         Modifier.fillMaxWidth()

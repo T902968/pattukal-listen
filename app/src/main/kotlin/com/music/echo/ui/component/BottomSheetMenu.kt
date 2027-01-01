@@ -71,8 +71,10 @@ fun AnimatedBottomSheet(
   dragHandle: @Composable (() -> Unit)? = { BottomSheetDefaults.DragHandle() },
   contentWindowInsets: @Composable () -> WindowInsets = { BottomSheetDefaults.windowInsets },
   properties: ModalBottomSheetProperties = ModalBottomSheetDefaults.properties,
+  glass: Boolean = false,
   content: @Composable ColumnScope.() -> Unit,
 ) {
+  val blurActive = rememberCrossWindowBlur()
   var lastContent by remember { mutableStateOf(content) }
 
   LaunchedEffect(content) {
@@ -95,18 +97,24 @@ fun AnimatedBottomSheet(
 
   ModalBottomSheet(
     onDismissRequest = onDismissRequest,
-    modifier = modifier.frostedGlass(shape, wash = 0.04f),
+    modifier =
+      if (glass) modifier.liquidGlassHighlights(shape) else modifier.frostedGlass(shape, wash = 0.04f),
     sheetState = sheetState,
     sheetMaxWidth = sheetMaxWidth,
     shape = shape,
-    containerColor = containerColor.copy(alpha = containerColor.alpha * 0.86f),
+    containerColor =
+      if (glass) glassSlab(containerColor, blurActive)
+      else containerColor.copy(alpha = containerColor.alpha * 0.86f),
     contentColor = contentColor,
     tonalElevation = tonalElevation,
     scrimColor = scrimColor,
     dragHandle = dragHandle,
     contentWindowInsets = contentWindowInsets,
     properties = properties,
-    content = lastContent,
+    content = {
+      if (glass) GlassWindowBlur(active = blurActive)
+      lastContent()
+    },
   )
 }
 
@@ -128,6 +136,7 @@ fun BottomSheetMenu(
     },
     sheetState = sheetState,
     containerColor = background,
+    glass = true,
     contentColor = MaterialTheme.colorScheme.onSurface,
     dragHandle = {
       Box(
