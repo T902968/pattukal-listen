@@ -15,7 +15,10 @@ import echo.music.iad1tya.R
 import kotlinx.coroutines.delay
 
 /** The intro is cut at this point so the app opens after about 5 s; the clip itself runs 5.9 s. */
-private const val INTRO_CUT_MS = 4950L
+private const val INTRO_CUT_MS = 5000L
+
+/** Safety net only: if the clip never starts, the app still opens. */
+private const val INTRO_FALLBACK_MS = 7000L
 
 /**
  * Startup intro: plays the supplied brand clip (PAATTUKAL with stems and roses growing out of the letters, then
@@ -25,9 +28,10 @@ private const val INTRO_CUT_MS = 4950L
 @Composable
 fun PattukalBrandIntro(modifier: Modifier = Modifier) {
   LaunchedEffect(Unit) {
-    delay(INTRO_CUT_MS)
+    delay(INTRO_FALLBACK_MS)
     PattukalStartup.skip.value = true
   }
+  IntroImmersive()
   Box(modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
     AndroidView(
       modifier = Modifier.fillMaxWidth().aspectRatio(1f),
@@ -38,6 +42,8 @@ fun PattukalBrandIntro(modifier: Modifier = Modifier) {
             mp.isLooping = false
             mp.setVolume(0f, 0f)
             start()
+            // The 5 s runs from the first frame, not from when the screen opened, so the whole clip is seen.
+            postDelayed({ PattukalStartup.skip.value = true }, INTRO_CUT_MS)
           }
           setOnCompletionListener { PattukalStartup.skip.value = true }
           setOnErrorListener { _, _, _ ->
@@ -49,5 +55,21 @@ fun PattukalBrandIntro(modifier: Modifier = Modifier) {
       },
       onRelease = { it.stopPlayback() },
     )
+  }
+}
+
+/** Hides the status and navigation bars while the intro is up, so it really covers the whole screen. */
+@Composable
+private fun IntroImmersive() {
+  val view = androidx.compose.ui.platform.LocalView.current
+  androidx.compose.runtime.DisposableEffect(view) {
+    var ctx = view.context
+    while (ctx is android.content.ContextWrapper && ctx !is android.app.Activity) ctx = ctx.baseContext
+    val window = (ctx as? android.app.Activity)?.window
+    val controller = window?.let { androidx.core.view.WindowCompat.getInsetsController(it, view) }
+    controller?.systemBarsBehavior =
+      androidx.core.view.WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+    controller?.hide(androidx.core.view.WindowInsetsCompat.Type.systemBars())
+    onDispose { controller?.show(androidx.core.view.WindowInsetsCompat.Type.systemBars()) }
   }
 }
