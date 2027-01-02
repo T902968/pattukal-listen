@@ -38,6 +38,7 @@ import echo.music.iad1tya.constants.AudioNormalizationKey
 import echo.music.iad1tya.constants.AudioOffload
 import echo.music.iad1tya.constants.AudioQuality
 import echo.music.iad1tya.constants.AudioQualityKey
+import echo.music.iad1tya.constants.AudioQualityMobileKey
 import echo.music.iad1tya.constants.AutoDownloadOnLikeKey
 import echo.music.iad1tya.constants.AutoLoadMoreKey
 import echo.music.iad1tya.constants.AutoSkipNextOnErrorKey
@@ -92,6 +93,8 @@ fun PlayerSettings(
 
   val (audioQuality, onAudioQualityChange) =
     rememberEnumPreference(AudioQualityKey, defaultValue = AudioQuality.OPUS)
+  val (audioQualityMobile, onAudioQualityMobileChange) =
+    rememberEnumPreference(AudioQualityMobileKey, defaultValue = AudioQuality.LOW)
 
   val (crossfadeEnabled, onCrossfadeEnabledChange) =
     rememberPreference(CrossfadeEnabledKey, defaultValue = false)
@@ -215,6 +218,7 @@ fun PlayerSettings(
     rememberPreference(HistoryDuration, defaultValue = 1f)
 
   var showAudioQualityDialog by remember { mutableStateOf(false) }
+  var showAudioQualityMobileDialog by remember { mutableStateOf(false) }
   var showDownloadQualityDialog by remember { mutableStateOf(false) }
   var showPlaybackEngineDialog by remember { mutableStateOf(false) }
 
@@ -234,8 +238,19 @@ fun PlayerSettings(
     EnumDialog(
       onDismiss = { showAudioQualityDialog = false },
       onSelect = { onAudioQualityChange(it); showAudioQualityDialog = false },
-      title = "Audio quality",
+      title = "Wi-Fi audio quality",
       current = audioQuality,
+      values = AudioQuality.selectableValues,
+      valueText = { it.label },
+      valueDescription = { "${it.detail} · ${it.mbPerHour}" }
+    )
+  }
+  if (showAudioQualityMobileDialog) {
+    EnumDialog(
+      onDismiss = { showAudioQualityMobileDialog = false },
+      onSelect = { onAudioQualityMobileChange(it); showAudioQualityMobileDialog = false },
+      title = "Mobile data audio quality",
+      current = audioQualityMobile,
       values = AudioQuality.selectableValues,
       valueText = { it.label },
       valueDescription = { "${it.detail} · ${it.mbPerHour}" }
@@ -432,9 +447,17 @@ fun PlayerSettings(
             Material3SettingsItem(
               isHighlighted = (highlightKey == stringResource(R.string.audio_quality)),
               icon = painterResource(R.drawable.graphic_eq),
-              title = { Text("Audio quality") },
+              title = { Text("Wi-Fi audio quality") },
               description = { Text("${audioQuality.label} · ${audioQuality.mbPerHour}") },
               onClick = { showAudioQualityDialog = true }
+            )
+          )
+          add(
+            Material3SettingsItem(
+              icon = painterResource(R.drawable.graphic_eq),
+              title = { Text("Mobile data audio quality") },
+              description = { Text("${audioQualityMobile.label} · ${audioQualityMobile.mbPerHour}") },
+              onClick = { showAudioQualityMobileDialog = true }
             )
           )
           add(
