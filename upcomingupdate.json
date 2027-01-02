@@ -1,13 +1,21 @@
 {
   "features": [
-    "Important update: update immediately. Playback is fixed and songs play smoothly again",
-    "New player style: Vinyl Turntable. A large spinning record with the song's artwork as the label, a moving tonearm and slow blue liquid smoke. Turn the record with your finger to seek (clockwise forward, anticlockwise back). Pick it in Settings > Appearance > Player background or in the player menu",
-    "Separate Wi-Fi and mobile-data audio quality settings; playback selects the matching stream quality for the active network."
+    "NEW: Vibeing Together. Play two different songs at once on one headset: one song in your left ear, a different song in your right ear. Each side has its own search, queue and controls in a new liquid-glass design. Opening it from Now Playing puts the current song on the left and suggests songs for the right. Press Back and both songs keep playing in the background; the new blue and pink floating bar shows both songs and has a play/pause and a close button, and Exit ends the session. It needs a headset and can be switched off in Settings > Player",
+    "New startup: the PAATTUKAL intro with stems and roses growing out of the letters. Tap to open the app at once, or it opens by itself after 5 seconds",
+    "New player style: Vinyl Turntable. A spinning record with the song artwork as the label, a moving tonearm and soft smoke that takes its colours from the album artwork. Turn the record with your finger to seek",
+    "New Vinyl Disc thumbnail mode: the turntable look (grooves, centre artwork, tonearm) shown in the artwork area only, so it works with any player background. Choose the size and show or hide the tonearm and platter in Settings > Appearance",
+    "Frosted liquid-glass three-dot menus and Ambience panel, with real background blur on Android 12 and newer",
+    "A more satisfying like button: a spring pop and a soft glow when you like a song, and a gentle dip when you unlike",
+    "Audio quality: a proper Low, Auto, High and Lossless selector in the player. Separate Wi-Fi and mobile-data quality settings, and mobile data now defaults to Auto. High and Lossless use an audio add-on when one is enabled, otherwise they fall back to Auto",
+    "Explore Shorts: videos fit the screen by default, with pinch to zoom, drag while zoomed and a Fit button",
+    "Cinema video opens to full screen with a smooth expand, and Podcasts load faster with rows loading together and remembered for a while",
+    "The 10 second back and forward buttons sit further from the main play controls"
   ],
   "bug_fixes": [
-    "Fixed songs stopping or getting stuck with crossfade and Automix, and the play button freezing",
-    "Calmer buffering so songs no longer stutter or break on slow networks",
-    "The Magic Cube on Home keeps retrying and comes back"
+    "Fixed the same songs repeating in Play Next while scrolling",
+    "Spotify import: one playlist that fails no longer stops the whole import, and song matching retries once",
+    "Home: the language rows no longer wait for the player to connect and the Magic Cube retries more times",
+    "Removed the Podcasts chip from the Home tab; Podcasts has its own tab"
   ],
   "contributors": []
 }
