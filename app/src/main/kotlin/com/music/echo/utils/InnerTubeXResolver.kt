@@ -379,7 +379,7 @@ object InnerTubeXResolver {
   private const val LOW_KBPS = 64
   private const val EXCLUDE_MS = 10 * 60 * 1000L
   private const val MAX_REMEMBERED = 64
-  /** Off the cold-start path; the first tap on a track is rarely sooner. */
-  private const val WARM_DELAY_MS = 2_000L
+  /** Starts at once: the player config and solver warm up behind the startup intro, so the first song does not pay for them. */
+  private const val WARM_DELAY_MS = 200L
   private const val KEPT_PLAYERS = 3
 }
