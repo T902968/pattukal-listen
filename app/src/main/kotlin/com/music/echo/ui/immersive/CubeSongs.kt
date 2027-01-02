@@ -98,9 +98,9 @@ fun HomeMusicCube(navController: NavController, fallback: List<Song>, mood: Stri
       // Retry a few times: the first search often fails right at app start (network not ready).
       var found = echo.music.iad1tya.ui.component.fetchLanguageSongs(query)
       var tries = 0
-      while (found.isEmpty() && tries < 3) {
+      while (found.isEmpty() && tries < 6) {
         tries++
-        delay(2500L)
+        delay(1200L * tries)
         found = echo.music.iad1tya.ui.component.fetchLanguageSongs(query)
       }
       val fresh = found.take(MAX_CUBE_SONGS)

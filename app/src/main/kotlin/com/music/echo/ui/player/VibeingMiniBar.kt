@@ -1,7 +1,10 @@
 package echo.music.iad1tya.ui.player
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -46,47 +49,60 @@ import echo.music.iad1tya.ui.buddy.buddyGlass
 fun VibeingMiniBar(onOpen: () -> Unit, modifier: Modifier = Modifier) {
   val engine by VibeingSession.engine.collectAsState()
   val e = engine ?: return
-  val shape = RoundedCornerShape(26.dp)
+  val blue = Color(0xFF4FC3F7)
+  val pink = Color(0xFFFF6FB5)
+  val shape = RoundedCornerShape(30.dp)
   val anyPlaying = e.left.isPlaying || e.right.isPlaying
   Row(
     modifier
       .fillMaxWidth()
-      .height(56.dp)
-      .buddyGlass(shape, Color(0xFFB388FF), strength = 0.7f)
-      .background(Color.Black.copy(alpha = 0.35f))
+      .height(64.dp)
+      .clip(shape)
+      .background(Brush.horizontalGradient(listOf(blue.copy(alpha = 0.22f), Color(0xE6101018), Color(0xE6101018), pink.copy(alpha = 0.22f))))
+      .background(Color(0xCC0B0B12))
+      .border(1.dp, Brush.horizontalGradient(listOf(blue.copy(alpha = 0.8f), Color.White.copy(alpha = 0.15f), pink.copy(alpha = 0.8f))), shape)
       .clickable(onClick = onOpen)
-      .padding(horizontal = 6.dp),
+      .padding(start = 8.dp, end = 6.dp),
     verticalAlignment = Alignment.CenterVertically,
   ) {
-    Half(e.left, Ear.LEFT, Color(0xFF4FC3F7), Modifier.weight(1f))
+    Half(e.left, "LEFT", blue, Modifier.weight(1f))
     Box(
-      Modifier.padding(horizontal = 4.dp).size(38.dp).clip(CircleShape).background(Brush.linearGradient(listOf(Color(0xFF4FC3F7), Color(0xFFFF6FB5))))
+      Modifier.padding(horizontal = 6.dp).size(42.dp).clip(CircleShape)
+        .background(Brush.linearGradient(listOf(blue, pink)))
         .clickable { if (anyPlaying) e.pauseAll() else { e.play(Ear.LEFT); e.play(Ear.RIGHT) } },
       contentAlignment = Alignment.Center,
     ) {
-      Icon(painterResource(if (anyPlaying) R.drawable.pause else R.drawable.play), if (anyPlaying) "Pause both" else "Play both", tint = Color.Black, modifier = Modifier.size(20.dp))
+      Icon(painterResource(if (anyPlaying) R.drawable.pause else R.drawable.play), if (anyPlaying) "Pause both" else "Play both", tint = Color.Black, modifier = Modifier.size(22.dp))
     }
-    Half(e.right, Ear.RIGHT, Color(0xFFFF6FB5), Modifier.weight(1f))
+    Half(e.right, "RIGHT", pink, Modifier.weight(1f))
+    // Ends the whole Vibeing Together session (both ears stop and resources are released).
+    Box(
+      Modifier.padding(start = 6.dp).size(30.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.12f))
+        .clickable { VibeingSession.exit() },
+      contentAlignment = Alignment.Center,
+    ) {
+      Icon(painterResource(R.drawable.close), "Exit Vibeing Together", tint = Color.White, modifier = Modifier.size(16.dp))
+    }
   }
 }
 
 @Composable
-private fun Half(state: EarState, ear: Ear, accent: Color, modifier: Modifier) {
+private fun Half(state: EarState, label: String, accent: Color, modifier: Modifier) {
   val song = state.current
-  Row(modifier.padding(horizontal = 2.dp), verticalAlignment = Alignment.CenterVertically) {
-    Box(Modifier.size(38.dp).clip(RoundedCornerShape(10.dp)).background(accent.copy(alpha = 0.25f))) {
-      if (song != null) AsyncImage(song.thumbnail, null, contentScale = ContentScale.Crop, modifier = Modifier.size(38.dp))
+  Row(modifier, verticalAlignment = Alignment.CenterVertically) {
+    Box(Modifier.size(44.dp).clip(RoundedCornerShape(12.dp)).background(accent.copy(alpha = 0.25f))) {
+      if (song != null) AsyncImage(song.thumbnail, null, contentScale = ContentScale.Crop, modifier = Modifier.size(44.dp))
     }
-    Spacer(Modifier.width(6.dp))
-    Box {
+    Spacer(Modifier.width(8.dp))
+    Column(verticalArrangement = Arrangement.Center) {
+      Text(label, color = accent, fontSize = 8.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp, maxLines = 1)
       Text(
-        (if (ear == Ear.LEFT) "L  " else "R  ") + (song?.title ?: "—"),
+        song?.title ?: "—",
         color = Color.White,
-        fontSize = 11.sp,
-        fontWeight = FontWeight.Medium,
-        maxLines = 2,
+        fontSize = 12.sp,
+        fontWeight = FontWeight.SemiBold,
+        maxLines = 1,
         overflow = TextOverflow.Ellipsis,
-        lineHeight = 13.sp,
       )
     }
   }

@@ -214,7 +214,7 @@ fun LanguageSongRows(refreshKey: Any?, mood: String? = null) {
   val (raw, _) = rememberPreference(MusicLanguagesKey, defaultValue = "")
   val languages = remember(raw) { parseMusicLanguages(raw) }
   if (languages.isEmpty()) return
-  val playerConnection = LocalPlayerConnection.current ?: return
+  // Not gated on the player connection: the rows start loading at once instead of waiting for the service to bind.
   val context = LocalContext.current
 
   val first = languages.first()

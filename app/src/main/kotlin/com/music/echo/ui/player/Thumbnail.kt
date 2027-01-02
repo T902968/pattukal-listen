@@ -740,14 +740,14 @@ private fun ThumbnailItem(
             if (isCurrentItem) echo.music.iad1tya.ui.buddy.BuddyStageAnchor.rect = c.boundsInRoot()
           }
           .graphicsLayer { rotationZ = if (discThumbnail) 0f else rotation }
-          .clip(
-            if (discThumbnail) {
-              androidx.compose.ui.graphics.RectangleShape
-            } else if (rotatingThumbnail) {
-              MaterialShapes.Clover8Leaf.toShape()
-            } else {
-              RoundedCornerShape(dimensions.cornerRadius)
-            }
+          .then(
+            // The vinyl deck is not clipped: the platter and tonearm sit right at the edge of their square.
+            if (discThumbnail) Modifier
+            else
+              Modifier.clip(
+                if (rotatingThumbnail) MaterialShapes.Clover8Leaf.toShape()
+                else RoundedCornerShape(dimensions.cornerRadius)
+              )
           )
           .graphicsLayer { rotationZ = if (discThumbnail) 0f else -rotation }
     ) {
@@ -776,7 +776,8 @@ private fun ThumbnailItem(
           val vinylSize by rememberPreference(echo.music.iad1tya.constants.VinylThumbSizeKey, defaultValue = 2)
           val vinylArm by rememberPreference(echo.music.iad1tya.constants.VinylThumbArmKey, defaultValue = true)
           val vinylPlatter by rememberPreference(echo.music.iad1tya.constants.VinylThumbPlatterKey, defaultValue = true)
-          val scale = when (vinylSize) { 0 -> 0.9f; 1 -> 1.0f; else -> 1.1f }
+          // 1.0 = the deck exactly fills the thumbnail square, so nothing is cut off at any size.
+          val scale = when (vinylSize) { 0 -> 0.82f; 1 -> 0.92f; else -> 1.0f }
           Box(Modifier.fillMaxSize().wrapContentSize(unbounded = true)) {
             VinylDeck(
               side = dimensions.thumbnailSize * scale,
