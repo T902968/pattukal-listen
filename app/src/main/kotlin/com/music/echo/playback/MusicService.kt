@@ -76,6 +76,7 @@ import echo.music.iad1tya.R
 import echo.music.iad1tya.constants.AudioNormalizationKey
 import echo.music.iad1tya.constants.AudioOffload
 import echo.music.iad1tya.constants.AudioQualityKey
+import echo.music.iad1tya.constants.AudioQualityMobileKey
 import echo.music.iad1tya.constants.AutoDownloadOnLikeKey
 import echo.music.iad1tya.constants.AutoLoadMoreKey
 import echo.music.iad1tya.constants.AutoSkipNextOnErrorKey
@@ -767,6 +768,20 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
     scope.launch {
       connectivityObserver.networkStatus.collect { isConnected ->
         isNetworkConnected.value = isConnected
+        if (isConnected) {
+          val networkQualityKey = if (isMeteredNow()) AudioQualityMobileKey else AudioQualityKey
+          val networkDefault =
+            if (isMeteredNow()) echo.music.iad1tya.constants.AudioQuality.LOW
+            else echo.music.iad1tya.constants.AudioQuality.OPUS
+          val selectedQuality =
+            dataStore.get(networkQualityKey).toEnum(networkDefault)
+          if (selectedQuality != audioQuality) {
+            audioQuality = selectedQuality
+            songUrlCache.clear()
+            preloadUpcomingItems()
+            Timber.tag("MusicService").i("Network changed; selected audio quality: $selectedQuality")
+          }
+        }
         if (isConnected && waitingForNetworkConnection.value) {
           triggerRetry()
         }
@@ -802,14 +817,18 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
     scope.launch {
       dataStore.data
         .map {
+          val qualityKey = if (isMeteredNow()) AudioQualityMobileKey else AudioQualityKey
+          val defaultQuality =
+            if (isMeteredNow()) echo.music.iad1tya.constants.AudioQuality.LOW
+            else echo.music.iad1tya.constants.AudioQuality.OPUS
           val quality =
-            it[AudioQualityKey]
+            it[qualityKey]
               ?.let { value ->
                 echo.music.iad1tya.constants.AudioQuality.entries.find { quality -> quality.name == value }
               }
-              ?: echo.music.iad1tya.constants.AudioQuality.OPUS
+              ?: defaultQuality
           val dataSaver = it[echo.music.iad1tya.constants.DataSaverEnabledKey] ?: false
-          if (dataSaver) echo.music.iad1tya.constants.AudioQuality.OPUS else quality
+          if (dataSaver) echo.music.iad1tya.constants.AudioQuality.LOW else quality
         }
         .distinctUntilChanged()
         .collect { newQuality ->
