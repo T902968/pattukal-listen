@@ -771,7 +771,8 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
         if (isConnected) {
           val networkQualityKey = if (isMeteredNow()) AudioQualityMobileKey else AudioQualityKey
           val networkDefault =
-            echo.music.iad1tya.constants.AudioQuality.OPUS
+            if (isMeteredNow()) echo.music.iad1tya.constants.AudioQuality.LOW
+            else echo.music.iad1tya.constants.AudioQuality.OPUS
           val selectedQuality =
             dataStore.get(networkQualityKey).toEnum(networkDefault)
           if (selectedQuality != audioQuality) {
@@ -818,7 +819,8 @@ class MusicService : MediaLibraryService(), Player.Listener, PlaybackStatsListen
         .map {
           val qualityKey = if (isMeteredNow()) AudioQualityMobileKey else AudioQualityKey
           val defaultQuality =
-            echo.music.iad1tya.constants.AudioQuality.OPUS
+            if (isMeteredNow()) echo.music.iad1tya.constants.AudioQuality.LOW
+            else echo.music.iad1tya.constants.AudioQuality.OPUS
           val quality =
             it[qualityKey]
               ?.let { value ->
