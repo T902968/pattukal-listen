@@ -94,7 +94,7 @@ fun PlayerSettings(
   val (audioQuality, onAudioQualityChange) =
     rememberEnumPreference(AudioQualityKey, defaultValue = AudioQuality.OPUS)
   val (audioQualityMobile, onAudioQualityMobileChange) =
-    rememberEnumPreference(AudioQualityMobileKey, defaultValue = AudioQuality.LOW)
+    rememberEnumPreference(AudioQualityMobileKey, defaultValue = AudioQuality.OPUS)
 
   val (crossfadeEnabled, onCrossfadeEnabledChange) =
     rememberPreference(CrossfadeEnabledKey, defaultValue = false)

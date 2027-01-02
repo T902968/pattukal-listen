@@ -1362,7 +1362,9 @@ fun HomeScreen(
                                         !it.title.equals(
                                             "Uploaded",
                                             ignoreCase = true
-                                        )
+                                        ) &&
+                                            // The Podcasts chip is removed from the Home tab; Podcasts has its own tab.
+                                            (podcastsOnly || !it.title.equals("Podcasts", ignoreCase = true))
                                     }
                                     ?.map {
                                         it to it.title
