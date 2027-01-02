@@ -1,7 +1,8 @@
 {
   "features": [
     "Important update: update immediately. Playback is fixed and songs play smoothly again",
-    "New player style: Vinyl Turntable. A large spinning record with the song's artwork as the label, a moving tonearm and slow blue liquid smoke. Turn the record with your finger to seek (clockwise forward, anticlockwise back). Pick it in Settings > Appearance > Player background or in the player menu"
+    "New player style: Vinyl Turntable. A large spinning record with the song's artwork as the label, a moving tonearm and slow blue liquid smoke. Turn the record with your finger to seek (clockwise forward, anticlockwise back). Pick it in Settings > Appearance > Player background or in the player menu",
+    "Separate Wi-Fi and mobile-data audio quality settings; playback selects the matching stream quality for the active network."
   ],
   "bug_fixes": [
     "Fixed songs stopping or getting stuck with crossfade and Automix, and the play button freezing",
